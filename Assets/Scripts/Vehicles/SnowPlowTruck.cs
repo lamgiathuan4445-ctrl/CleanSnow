@@ -29,7 +29,7 @@ namespace CleanSnow.Vehicles
         [SerializeField] private float turnSpeed = 95f;
         [SerializeField] private float mouseLookSensitivity = 0.12f;
         [SerializeField] private float interactDistance = 3.8f;
-        [SerializeField] private float arenaBoundLimit = 29.2f;
+        [SerializeField] private float arenaBoundLimit = 45.2f;
         [SerializeField] private float gravity = -18f;
 
         private CharacterController truckController;

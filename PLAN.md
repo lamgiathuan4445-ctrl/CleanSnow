@@ -59,14 +59,18 @@ Thiết kế giao diện chung `ISnowClearer` ngay từ Giai đoạn 1 để v�
     4. Nếu nhìn lên trời hoặc ngoài tầm với, tự động ẩn vòng tròn `ClearingRangeIndicator` và ngừng xúc.
   - **Chế độ `TransformOffset` (GĐ3):** Dành cho `SnowRobotAI` và `SnowPlowTruck` dùng chung `SnowClearerAgent` + `SnowContainer` để dọn tuyết quanh thân/lưỡi ủi và tự động tương thích với `MeltingStation`.
 
-### 2.4. Thông số cân bằng cho Map 64m × 64m (Cập nhật bản nâng cấp)
+### 2.4. Thông số cân bằng cho Map Arctic Outpost 96m × 96m
 - **Điều khiển FPP:** Tầm với Raycast `3.8m` (Máy thổi tuyết `4.6m`), độ nhạy chuột `0.15`, góc ngẩng/cúi camera `[-80°, +80°]`.
-- **Bản đồ `64m × 64m` & Lưới tuyết chia mảnh (`8 × 8` `SnowChunk`):**
-  - Mỗi mảnh rộng `8m × 8m`, độ phân giải `20 × 20` ô (`0.40m` giữa các đỉnh, toàn map `161 × 161` đỉnh), tạo hình gợn sóng cồn tuyết tự nhiên bằng `Mathf.PerlinNoise`.
-  - **3 vòng phân vùng chiều sâu từ tâm Base `(0, 0, 0)`:**
-    - **Khu trung tâm (Base, `R ≤ 7.4m`):** Khoảng sân sạch quanh `Player` (`(0,0,-3.5)`), `ParkedCar`, `MeltingStation` và `UpgradePad`.
-    - **Vòng giữa (`7.4m – 19.5m`):** Tuyết dày vừa (`0.38m – 0.65m`), thích hợp dọn kiếm Xu nâng cấp.
-    - **Vòng ngoài (`19.5m – 32m`):** Tuyết dày cao (`0.82m – 1.20m`), hệ số quy đổi tuyết cao hơn (`×1.35`).
+- **Trạm trú ẩn Bắc Cực (`ArcticWarehouse` & `HeavyIronDoor`):**
+  - Nhà kho `10m × 12m` (cao `4.5m`, mái dốc phủ tuyết `5.45m`) đặt tại `(0, 0, -6.0)` có sàn/tường/mái gắn `BoxCollider` riêng biệt chừa trống đúng ô cửa `4.5m × 3.2m`.
+  - `HeavyIronDoorController`: Cửa sắt bắt đầu ở trạng thái **ĐÓNG**, nút bấm phát sáng cả mặt trong lẫn mặt ngoài, nhấn **`[E]`** trong phạm vi `3.5m` để trượt thẳng cánh cửa lên trên (`3.12m`) mở lối ra sân tuyết.
+- **Bản đồ `96m × 96m` & Lưới tuyết chia mảnh (`12 × 12` `SnowChunk`):**
+  - Mỗi mảnh rộng `8m × 8m`, độ phân giải `16 × 16` ô (`0.50m` giữa các đỉnh, toàn map `193 × 193` đỉnh), tạo hình gợn sóng cồn tuyết tự nhiên bằng `Mathf.PerlinNoise`.
+  - **Vùng cấm tuyết trong nhà (`IndoorExclusionBounds`):** Chặn tuyệt đối tuyết sinh bên trong nhà kho `10m × 12m` và khoảng hiên `~2.4m` ngay trước cửa sắt.
+  - **Bố cục & 3 vòng phân vùng chiều sâu:**
+    - **Trong nhà kho ấm cúng:** `Player` spawn tại `(0, 0.05, -7.2)` nhìn thẳng ra cửa sắt; `MeltingStation` (`InteriorHeater.fbx`) bên phải; `UpgradePad` (`Workbench.fbx`) bên trái; `2` đèn trần vàng ấm + sương mù Bắc Cực & tuyết rơi ngoài trời (`ArcticSnowfallController` kèm `SnowCullBox` không rơi xuyên mái).
+    - **Vòng giữa (`Z = +8.2m` .. `26m`):** `ParkedCar` đậu ngay trước cửa (`8.2m` từ cửa sắt) có tuyết dày `0.38m – 0.65m` vùi quanh bánh xe.
+    - **Vòng ngoài (`26m – 48m`):** Tuyết dày cao (`0.85m – 1.25m`, thưởng lượng tuyết `×1.35`), `96` hàng rào gỗ + `193` cây thông tuyết + `14` cột đèn đường bao quanh.
 - **Quy đổi tuyết → tiền:** `1` đơn vị tuyết = `2 Coins` (lò xả tốc độ `30` đơn vị/giây ở `MeltingStation`).
 - **Công cụ khởi đầu (`BareHands` — Tay không):** Bán kính `1.4m`, tốc độ xúc `1.8`, sức chứa túi `22`, tốc độ chạy `6.5 m/s`.
 - **Mở khóa Xẻng (`SnowShovel`):** Giá `40 Coins` → bán kính `2.3m`, tốc độ `4.2`, hiện model Xẻng lơ lửng trong `ToolHolder/Visuals`.
@@ -74,7 +78,7 @@ Thiết kế giao diện chung `ISnowClearer` ngay từ Giai đoạn 1 để v�
   - **Phạm vi xúc (`ClearingRadius`):** `maxLevel = 8`, `+0.35m` / cấp (giá từ `20 Coins`, `+18` / cấp).
   - **Sức chứa túi (`BagCapacity`):** `maxLevel = 8`, `+15` tuyết / cấp (giá từ `15 Coins`, `+16` / cấp).
   - **Tốc độ di chuyển (`MoveSpeed`):** `maxLevel = 8`, `+0.75 m/s` / cấp (giá từ `20 Coins`, `+16` / cấp).
-- **Chìa khóa xe ẩn:** Đặt ngẫu nhiên ở vòng ngoài cách điểm spawn ít nhất `25.5m` (độ dày tuyết `>= 0.75m`). `HiddenCarKey` kiểm tra độ cao tuyết tại vị trí `(X, Z)`; khi `< 0.05m` sẽ tự trồi lên và cho nhặt.
+- **Chìa khóa xe ẩn:** Đặt ngẫu nhiên ở vùng tuyết dày phía xa cách điểm spawn ít nhất `36.0m` (độ dày tuyết `>= 0.75m`). `HiddenCarKey` kiểm tra độ cao tuyết tại vị trí `(X, Z)`; khi `< 0.05m` sẽ tự trồi lên và cho nhặt.
 
 ---
 
@@ -94,6 +98,8 @@ Assets/
 │   │   ├── UpgradePad.cs
 │   │   ├── ParkedCar.cs
 │   │   ├── HiddenCarKey.cs
+│   │   ├── HeavyIronDoorController.cs      # [Arctic Outpost] Đóng/mở cửa sắt công nghiệp trượt dọc [E]
+│   │   ├── ArcticSnowfallController.cs     # [Arctic Outpost] Hạt tuyết rơi ngoài trời theo đầu Player
 │   │   └── FeedbackManager.cs              # [GĐ2] Rung camera FPP, hiệu ứng cảm giác chơi
 │   ├── Player/                             # [GĐ1] Điều khiển FPP, dụng cụ lơ lửng & vòng tròn tâm ngắm
 │   │   ├── PlayerController.cs
@@ -133,9 +139,10 @@ Assets/
 │   │   ├── SnowFlyChunk.prefab             # [GĐ1]
 │   │   └── SnowClearParticle.prefab        # [GĐ1]
 │   ├── World/
-│   │   ├── MeltingStation.prefab           # [GĐ1]
-│   │   ├── UpgradePad.prefab               # [GĐ1]
-│   │   ├── ParkedCar.prefab                # [GĐ1]
+│   │   ├── ArcticWarehouse.prefab          # [Arctic Outpost] Nhà kho trú lạnh 10x12m + Cửa sắt trượt + Bảng nút
+│   │   ├── MeltingStation.prefab           # [GĐ1+] Gắn InteriorHeater.fbx trong nhà kho
+│   │   ├── UpgradePad.prefab               # [GĐ1+] Gắn Workbench.fbx trong nhà kho
+│   │   ├── ParkedCar.prefab                # [GĐ1+] Đặt ngoài trời trước cửa kho
 │   │   ├── HiddenCarKey.prefab             # [GĐ1]
 │   │   ├── PineTreeSnow.prefab             # [Wave 1 Blender] Cây thông tuyết viền map
 │   │   ├── WoodenFence.prefab              # [Wave 1 Blender] Hàng rào gỗ bao quanh
@@ -167,6 +174,10 @@ Assets/
 │   ├── PineTreeSnow.fbx                    # [Wave 1 Blender] Cây thông 3 tầng phủ tuyết
 │   ├── WoodenFence.fbx                     # [Wave 1 Blender] Hàng rào gỗ mùa đông 4m
 │   ├── StreetLamp.fbx                      # [Wave 1 Blender] Cột đèn đường cổ điển
+│   ├── ArcticWarehouse.fbx                 # [Arctic Outpost] Nhà kho trú lạnh 10x12m
+│   ├── HeavyIronDoor.fbx                   # [Arctic Outpost] Cửa sắt công nghiệp sọc cảnh báo
+│   ├── InteriorHeater.fbx                  # [Arctic Outpost] Lò sưởi công nghiệp trong nhà
+│   ├── Workbench.fbx                       # [Arctic Outpost] Bàn máy tính nâng cấp
 │   └── RangeRingMesh.asset
 ├── Audio/                                  # [GĐ2] 8 SFX + 1 BGM tổng hợp sẵn sàng thay thế
 │   ├── SFX_SnowScoop.wav
@@ -360,3 +371,34 @@ Assets/
   - [x] Tắt `MeshRenderer` trên 4 bức tường `Wall_North/South/East/West` (giữ nguyên `BoxCollider` tàng hình khóa biên map) và bổ sung `SnowMeadowSkirt` nền tuyết ngoài rào.
   - [x] Rải `64` đoạn `WoodenFence`, `141` cây thông `PineTreeSnow`, `10` cột đèn `StreetLamp` phát sáng vàng ấm quanh Base & chu vi sân, đồng bộ URP Lit Material (`0` `Default-Material`, `0` lỗi shader).
   - [x] Re-bake `MainGame_NavMesh.asset` và kiểm tra Play Mode (`0` lỗi Console).
+
+---
+
+### Nâng cấp Trạm trú ẩn Bắc Cực (`Arctic Outpost`) & Mở rộng Map `96m × 96m` *(Đã hoàn tất, sẵn sàng Play test mở cửa sắt)*
+
+- [x] **1. Commit checkpoint GitHub & Model 3D Bắc Cực bằng Blender 5.3**
+  - [x] Commit và push lên `origin main` với message `"Checkpoint before Arctic Warehouse and Map Expansion"`.
+  - [x] Tạo & kiểm tra ảnh 4 góc cho `ArcticWarehouse.fbx` (`10m × 12m`, cửa `4.5m × 3.2m`, mái tuyết), `HeavyIronDoor.fbx` (sọc cảnh báo đen-vàng), `InteriorHeater.fbx` và `Workbench.fbx`.
+- [x] **2. Cơ chế Cửa sắt công nghiệp & Bầu không khí Bắc Cực**
+  - [x] Tạo `HeavyIronDoorController.cs`: cửa bắt đầu **ĐÓNG**, bảng nút phát sáng trong/ngoài, nhấn `[E]` trong `3.5m` để trượt thẳng lên mượt mà (`openHeightOffset = 3.12m`), tự cập nhật `BoxCollider` & `NavMeshObstacle`.
+  - [x] Tạo `ArcticSnowfallController.cs` + `ParticleSystem` tuyết rơi ngoài trời kèm `SnowCullBox` trigger không cho tuyết rơi xuyên mái nhà kho; bật sương mù Bắc Cực `ExponentialSquared`.
+- [x] **3. Bố cục mới & Mở rộng Map `96m × 96m`**
+  - [x] Mở rộng `Ground`, tường collider tàng hình, `96` hàng rào gỗ, `193` cây thông tuyết & `14` đèn đường bao quanh sân `96m × 96m`.
+  - [x] Cập nhật `SnowGridManager.cs` sang lưới `12 × 12` `SnowChunk` (`144` mảnh, đỉnh `0.50m`) kèm `IndoorExclusionBounds` triệt tiêu tuyết trong nhà kho và hiên cửa `2.4m`.
+  - [x] Đặt `Player`, `MeltingStation` (`InteriorHeater`) và `UpgradePad` (`Workbench`) bên trong nhà kho có đèn vàng ấm; `ParkedCar` kẹt giữa tuyết ngoài cửa `8.2m`; `HiddenCarKey` cách spawn `>= 36m`; re-bake `MainGame_NavMesh.asset`.
+- [ ] **4. Người dùng Play test mở cửa sắt bước ra ngoài bãi tuyết `96m × 96m`**
+
+---
+
+### Hệ thống Thân nhiệt & Chống lạnh Bắc Cực (`TemperatureSystem`) *(Đã triển khai & kiểm thử)*
+
+- [x] **1. Logic Thân nhiệt & Vùng sưởi ấm (`WarmZoneTrigger` + `PlayerTemperature`)**
+  - [x] Tạo [WarmZoneTrigger.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/WarmZoneTrigger.cs) (`BoxCollider [IsTrigger]`) gắn vào `WarmZoneVolume` trong [ArcticWarehouse.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/World/ArcticWarehouse.prefab) (`+25%/giây`) và [MeltingStation.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/World/MeltingStation.prefab) (`+30%/giây`).
+  - [x] Tạo [PlayerTemperature.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerTemperature.cs) gắn lên [Player.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/Player/Player.prefab): khởi đầu `100%` trong nhà, giảm `~2.75%/giây` ngoài trời (tăng tối đa `1.55x` khi đi xa nhà kho vào vùng tuyết dày, giảm `0.65x` khi lái `SnowPlowTruck`, tạm dừng khi mở bảng UI).
+  - [x] Xử lý cứu hộ khi thân nhiệt về `0%` không gây ức chế: giữ nguyên toàn bộ `Coins` và nâng cấp, chớp màn hình `1.0s`, hiện thông báo *"Bạn đã bị cóng lạnh! Đã quay về nhà kho sưởi ấm..."*, dịch chuyển về trong nhà kho với `100%` thân nhiệt và chỉ rơi mất `30%` tuyết trong túi hiện tại.
+- [x] **2. Phản hồi hình ảnh & HUD tiếng Việt (`HUDController` + `MainHUDCanvas`)**
+  - [x] Tạo texture sương giá [Tex_FrostVignette.png](file:///c:/UnityFile/CleanSnow/Assets/Materials/Tex_FrostVignette.png) (`Sprite`) và gắn `FrostVignetteOverlay` phủ viền màn hình khi thân nhiệt `< 35%`.
+  - [x] Cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) & [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab): thêm `TemperaturePanel` (`Thân nhiệt: X%` đổi màu Cam ấm → Xanh lạnh → Xanh đậm), `ColdWarningBanner` nhấp nháy (`"Quá lạnh! Mau quay về nhà kho!"` kèm rung camera nhẹ `< 15%`), `FreezeFlashOverlay` và `FreezeToastBanner`.
+- [x] **3. Nâng cấp Áo giữ nhiệt (`ThermalSuit`) trong `UpgradeManager`**
+  - [x] Cập nhật [UpgradeDefinition.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeDefinition.cs), [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs) & `UpgradeConfig.asset`: thêm `StatUpgradeType.ThermalSuit` (`"Áo giữ nhiệt"`, tối đa `8` cấp, giảm `13%/cấp` tốc độ mất thân nhiệt ngoài trời).
+  - [x] Cập nhật [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) & [UpgradePanelUI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/UpgradePanelUI.cs): bố cục `5 × 2` có dòng `ThermalSuitRow` đồng bộ hệ số chống lạnh sang `PlayerTemperature`.

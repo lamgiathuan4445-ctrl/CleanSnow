@@ -27,6 +27,7 @@ namespace CleanSnow.Upgrades
         [SerializeField] private SnowClearerAgent playerClearer;
         [SerializeField] private SnowContainer playerSnowContainer;
         [SerializeField] private PlayerToolVisual playerToolVisual;
+        [SerializeField] private PlayerTemperature playerTemperature;
 
         [Header("Stage 3 Automation & Vehicles")]
         [SerializeField] private RobotSpawner robotSpawner;
@@ -47,6 +48,7 @@ namespace CleanSnow.Upgrades
         public int RadiusLevel { get; private set; }
         public int CapacityLevel { get; private set; }
         public int SpeedLevel { get; private set; }
+        public int ThermalSuitLevel { get; private set; }
 
         public event Action<int> OnCoinsChanged;
         public event Action OnUpgradesChanged;
@@ -199,6 +201,9 @@ namespace CleanSnow.Upgrades
                 case StatUpgradeType.MoveSpeed:
                     SpeedLevel++;
                     break;
+                case StatUpgradeType.ThermalSuit:
+                    ThermalSuitLevel++;
+                    break;
             }
 
             ApplyStatsToPlayer();
@@ -215,6 +220,7 @@ namespace CleanSnow.Upgrades
                 case StatUpgradeType.ClearingRadius: return RadiusLevel;
                 case StatUpgradeType.BagCapacity: return CapacityLevel;
                 case StatUpgradeType.MoveSpeed: return SpeedLevel;
+                case StatUpgradeType.ThermalSuit: return ThermalSuitLevel;
                 default: return 0;
             }
         }
@@ -229,6 +235,7 @@ namespace CleanSnow.Upgrades
                 case StatUpgradeType.ClearingRadius: return config.radiusSpec;
                 case StatUpgradeType.BagCapacity: return config.capacitySpec;
                 case StatUpgradeType.MoveSpeed: return config.speedSpec;
+                case StatUpgradeType.ThermalSuit: return config.thermalSuitSpec;
                 default: return default;
             }
         }
@@ -259,6 +266,13 @@ namespace CleanSnow.Upgrades
             return baseSpeed + bonus;
         }
 
+        public float GetColdDrainMultiplier()
+        {
+            float reductionPerLevel = config != null ? config.thermalSuitSpec.bonusPerLevel * 0.01f : 0.13f;
+            float factor = Mathf.Clamp(1f - reductionPerLevel, 0.5f, 0.99f);
+            return Mathf.Pow(factor, ThermalSuitLevel);
+        }
+
         public void ApplyStatsToPlayer()
         {
             if (playerController != null)
@@ -276,6 +290,12 @@ namespace CleanSnow.Upgrades
 
             if (playerToolVisual != null && CurrentTool != null)
                 playerToolVisual.SetTool(CurrentTool.toolId);
+
+            if (playerTemperature == null && playerController != null)
+                playerTemperature = playerController.GetComponent<PlayerTemperature>();
+
+            if (playerTemperature != null)
+                playerTemperature.SetColdDrainMultiplier(GetColdDrainMultiplier());
         }
     }
 }

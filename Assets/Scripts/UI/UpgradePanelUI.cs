@@ -40,6 +40,11 @@ namespace CleanSnow.UI
         [SerializeField] private TMP_Text speedLevelText;
         [SerializeField] private TMP_Text speedPriceText;
 
+        [Header("Thermal Suit")]
+        [SerializeField] private UnityEngine.UI.Button thermalSuitButton;
+        [SerializeField] private TMP_Text thermalSuitLevelText;
+        [SerializeField] private TMP_Text thermalSuitPriceText;
+
         [Header("Stage 3 Automation & Vehicles")]
         [SerializeField] private UnityEngine.UI.Button robotButton;
         [SerializeField] private TMP_Text robotStatusText;
@@ -72,6 +77,9 @@ namespace CleanSnow.UI
 
             if (speedButton != null)
                 speedButton.onClick.AddListener(() => OnClickUpgradeStat(StatUpgradeType.MoveSpeed, speedButton));
+
+            if (thermalSuitButton != null)
+                thermalSuitButton.onClick.AddListener(() => OnClickUpgradeStat(StatUpgradeType.ThermalSuit, thermalSuitButton));
 
             if (robotButton != null)
                 robotButton.onClick.AddListener(OnClickBuyRobot);
@@ -215,6 +223,7 @@ namespace CleanSnow.UI
             RefreshStatRow(mgr, StatUpgradeType.ClearingRadius, radiusButton, radiusLevelText, radiusPriceText);
             RefreshStatRow(mgr, StatUpgradeType.BagCapacity, capacityButton, capacityLevelText, capacityPriceText);
             RefreshStatRow(mgr, StatUpgradeType.MoveSpeed, speedButton, speedLevelText, speedPriceText);
+            RefreshStatRow(mgr, StatUpgradeType.ThermalSuit, thermalSuitButton, thermalSuitLevelText, thermalSuitPriceText);
 
             // Stage 3: Autonomous Robots
             RobotSpawner spawner = mgr.RobotSpawner;

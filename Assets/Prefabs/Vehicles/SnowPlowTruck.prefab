@@ -240,7 +240,7 @@ MonoBehaviour:
   turnSpeed: 95
   mouseLookSensitivity: 0.12
   interactDistance: 3.8
-  arenaBoundLimit: 29.2
+  arenaBoundLimit: 45.2
   gravity: -18
 --- !u!1 &9125444846990106018
 GameObject:

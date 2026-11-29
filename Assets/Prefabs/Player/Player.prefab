@@ -109,6 +109,7 @@ GameObject:
   - component: {fileID: 4689584331184000062}
   - component: {fileID: 693757857021849817}
   - component: {fileID: 297088790875947055}
+  - component: {fileID: 623215149356106985}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -218,6 +219,34 @@ MonoBehaviour:
   flyEffectInterval: 0.08
   emitPlayerFeedback: 1
   clearingEnabled: 1
+--- !u!114 &623215149356106985
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4131896107691795501}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 546338be568c1ad41b4ec616f6da8a1a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  maxTemperature: 100
+  currentTemperature: 100
+  baseColdDrainPerSecond: 2.75
+  warehouseCenter: {x: 0, y: 0, z: -6}
+  distanceDrainMinMeters: 12
+  distanceDrainMaxMeters: 46
+  maxDistanceDrainMultiplier: 1.55
+  truckColdDrainMultiplier: 0.65
+  rescuePosition: {x: 0, y: 0.05, z: -7.2}
+  rescueSnowLossRatio: 0.3
+  freezeScreenDuration: 1
+  shiverThreshold: 15
+  shiverInterval: 0.65
+  snowContainer: {fileID: 693757857021849817}
+  characterController: {fileID: 8608152144535758475}
+  snowPlowTruck: {fileID: 0}
 --- !u!1 &6611693879203983392
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,6 +1,8 @@
+using System.Collections;
 using TMPro;
 using UnityEngine;
 using CleanSnow.Core;
+using CleanSnow.Player;
 using CleanSnow.Snow;
 using CleanSnow.Upgrades;
 
@@ -42,10 +44,33 @@ namespace CleanSnow.UI
         [SerializeField] private Color bagNormalColor = new Color(0.22f, 0.74f, 0.97f, 1f);
         [SerializeField] private Color bagFullColor = new Color(0.96f, 0.62f, 0.04f, 1f);
 
+        [Header("Temperature & Cold Survival")]
+        [SerializeField] private PlayerTemperature playerTemperature;
+        [SerializeField] private TMP_Text temperatureText;
+        [SerializeField] private UnityEngine.UI.Slider temperatureSlider;
+        [SerializeField] private UnityEngine.UI.Image temperatureFillImage;
+        [SerializeField] private Color tempWarmColor = new Color(0.98f, 0.56f, 0.14f, 1f);
+        [SerializeField] private Color tempCoolColor = new Color(0.28f, 0.78f, 0.98f, 1f);
+        [SerializeField] private Color tempFreezingColor = new Color(0.11f, 0.38f, 0.95f, 1f);
+        [SerializeField] private UnityEngine.UI.Image frostVignetteImage;
+        [SerializeField] private float frostStartThreshold = 35f;
+        [SerializeField] private GameObject coldWarningBanner;
+        [SerializeField] private TMP_Text coldWarningText;
+        [SerializeField] private CanvasGroup coldWarningCanvasGroup;
+        [SerializeField] private float criticalColdThreshold = 15f;
+        [SerializeField] private UnityEngine.UI.Image freezeFlashImage;
+        [SerializeField] private GameObject freezeToastObject;
+        [SerializeField] private TMP_Text freezeToastText;
+
         private SnowContainer trackedSnowContainer;
         private string trackedContainerLabel = "Túi tuyết";
         private float targetBagRatio;
+        private float targetTemperatureRatio = 1f;
+        private float latestTemperature = 100f;
+        private bool latestIsWarm = true;
         private int lastCoins = -1;
+        private float toastHideTimer;
+        private Coroutine freezeFlashCoroutine;
 
         private void Awake()
         {
@@ -72,6 +97,17 @@ namespace CleanSnow.UI
 
             if (GameManager.Instance != null)
                 GameManager.Instance.OnMissionChanged += UpdateMission;
+
+            if (playerTemperature == null)
+                playerTemperature = FindFirstObjectByType<PlayerTemperature>();
+
+            if (playerTemperature != null)
+            {
+                playerTemperature.OnTemperatureChanged -= UpdateTemperature;
+                playerTemperature.OnTemperatureChanged += UpdateTemperature;
+                playerTemperature.OnPlayerFrozen -= HandlePlayerFrozen;
+                playerTemperature.OnPlayerFrozen += HandlePlayerFrozen;
+            }
         }
 
         private void Start()
@@ -111,6 +147,20 @@ namespace CleanSnow.UI
                 GameManager.Instance.OnMissionChanged += UpdateMission;
                 UpdateMission(GameManager.Instance.CurrentMission);
             }
+
+            if (playerTemperature == null)
+                playerTemperature = FindFirstObjectByType<PlayerTemperature>();
+
+            if (playerTemperature != null)
+            {
+                playerTemperature.OnTemperatureChanged -= UpdateTemperature;
+                playerTemperature.OnTemperatureChanged += UpdateTemperature;
+                playerTemperature.OnPlayerFrozen -= HandlePlayerFrozen;
+                playerTemperature.OnPlayerFrozen += HandlePlayerFrozen;
+                UpdateTemperature(playerTemperature.CurrentTemperature, playerTemperature.MaxTemperature, playerTemperature.IsInWarmZone);
+                if (temperatureSlider != null)
+                    temperatureSlider.value = targetTemperatureRatio;
+            }
         }
 
         private void OnDisable()
@@ -129,6 +179,12 @@ namespace CleanSnow.UI
 
             if (GameManager.Instance != null)
                 GameManager.Instance.OnMissionChanged -= UpdateMission;
+
+            if (playerTemperature != null)
+            {
+                playerTemperature.OnTemperatureChanged -= UpdateTemperature;
+                playerTemperature.OnPlayerFrozen -= HandlePlayerFrozen;
+            }
         }
 
         public void SetInteractPrompt(bool visible, string text)
@@ -161,6 +217,11 @@ namespace CleanSnow.UI
         {
             if (bagSlider != null && Mathf.Abs(bagSlider.value - targetBagRatio) > 0.001f)
                 bagSlider.value = Mathf.Lerp(bagSlider.value, targetBagRatio, Time.deltaTime * 14f);
+
+            if (temperatureSlider != null && Mathf.Abs(temperatureSlider.value - targetTemperatureRatio) > 0.001f)
+                temperatureSlider.value = Mathf.Lerp(temperatureSlider.value, targetTemperatureRatio, Time.deltaTime * 12f);
+
+            UpdateFrostAndColdFeedback();
 
             bool showCrosshair = GameManager.Instance == null || !GameManager.Instance.IsGameplayInputLocked;
             if (crosshairRoot != null && crosshairRoot.activeSelf != showCrosshair)
@@ -259,6 +320,114 @@ namespace CleanSnow.UI
                     missionText.text = "Hoàn thành! Xe đã sẵn sàng về nhà!";
                     break;
             }
+        }
+
+        private void UpdateTemperature(float current, float max, bool isWarm)
+        {
+            latestTemperature = current;
+            latestIsWarm = isWarm;
+            targetTemperatureRatio = max > 0.001f ? Mathf.Clamp01(current / max) : 0f;
+
+            if (temperatureText != null)
+            {
+                int pct = Mathf.Clamp(Mathf.RoundToInt(current), 0, 100);
+                temperatureText.text = isWarm ? $"Thân nhiệt: {pct}% (Ấm áp)" : $"Thân nhiệt: {pct}%";
+            }
+
+            if (temperatureFillImage != null)
+            {
+                Color targetColor = current >= 55f
+                    ? Color.Lerp(tempCoolColor, tempWarmColor, Mathf.InverseLerp(55f, 100f, current))
+                    : Color.Lerp(tempFreezingColor, tempCoolColor, Mathf.InverseLerp(0f, 55f, current));
+                temperatureFillImage.color = targetColor;
+            }
+        }
+
+        private void UpdateFrostAndColdFeedback()
+        {
+            bool inputLocked = GameManager.Instance != null && GameManager.Instance.IsGameplayInputLocked;
+
+            if (frostVignetteImage != null)
+            {
+                float frostT = Mathf.InverseLerp(frostStartThreshold, 0f, latestTemperature);
+                float pulse = (!latestIsWarm && latestTemperature <= criticalColdThreshold)
+                    ? 0.08f * Mathf.Sin(Time.unscaledTime * 5f)
+                    : 0f;
+                float targetAlpha = inputLocked ? 0f : Mathf.Clamp01(frostT * 0.85f + (frostT > 0.01f ? pulse : 0f));
+
+                Color c = frostVignetteImage.color;
+                c.a = Mathf.Lerp(c.a, targetAlpha, Time.unscaledDeltaTime * 8f);
+                frostVignetteImage.color = c;
+            }
+
+            bool showCriticalWarning = !inputLocked && !latestIsWarm && latestTemperature <= criticalColdThreshold;
+            if (coldWarningBanner != null && coldWarningBanner.activeSelf != showCriticalWarning)
+                coldWarningBanner.SetActive(showCriticalWarning);
+
+            if (showCriticalWarning)
+            {
+                if (coldWarningText != null)
+                    coldWarningText.text = "Quá lạnh! Mau quay về nhà kho!";
+
+                if (coldWarningCanvasGroup != null)
+                    coldWarningCanvasGroup.alpha = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5.2f));
+            }
+
+            if (toastHideTimer > 0f)
+            {
+                toastHideTimer -= Time.unscaledDeltaTime;
+                if (toastHideTimer <= 0f && freezeToastObject != null)
+                    freezeToastObject.SetActive(false);
+            }
+        }
+
+        private void HandlePlayerFrozen(float snowLost, string message)
+        {
+            if (freezeToastObject != null)
+                freezeToastObject.SetActive(true);
+
+            if (freezeToastText != null)
+            {
+                freezeToastText.text = snowLost > 0.05f
+                    ? $"{message}\n(Rơi mất {Mathf.RoundToInt(snowLost)} tuyết trong túi)"
+                    : message;
+            }
+
+            toastHideTimer = 3.5f;
+
+            if (freezeFlashImage != null)
+            {
+                if (freezeFlashCoroutine != null)
+                    StopCoroutine(freezeFlashCoroutine);
+                freezeFlashCoroutine = StartCoroutine(FreezeFlashRoutine());
+            }
+        }
+
+        private IEnumerator FreezeFlashRoutine()
+        {
+            freezeFlashImage.gameObject.SetActive(true);
+            float duration = 1.0f;
+            float elapsed = 0f;
+
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float p = Mathf.Clamp01(elapsed / duration);
+                float alpha = p < 0.35f
+                    ? Mathf.Lerp(0f, 0.88f, p / 0.35f)
+                    : Mathf.Lerp(0.88f, 0f, (p - 0.35f) / 0.65f);
+
+                Color c = freezeFlashImage.color;
+                c.a = alpha;
+                freezeFlashImage.color = c;
+                yield return null;
+            }
+
+            Color endColor = freezeFlashImage.color;
+            endColor.a = 0f;
+            freezeFlashImage.color = endColor;
+            freezeFlashImage.gameObject.SetActive(false);
+            freezeFlashCoroutine = null;
         }
     }
 }

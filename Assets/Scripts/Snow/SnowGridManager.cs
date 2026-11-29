@@ -20,24 +20,33 @@ namespace CleanSnow.Snow
             public float radius;
         }
 
+        [Serializable]
+        public struct ExclusionBox
+        {
+            public string label;
+            public Vector3 center;
+            public Vector3 size;
+            public float edgeFeather;
+        }
+
         [Header("Chunked Deformable Mesh")]
-        [SerializeField] private float mapSize = 64f;
-        [SerializeField] private int chunksPerSide = 8;
-        [SerializeField] private int quadsPerChunk = 20;
+        [SerializeField] private float mapSize = 96f;
+        [SerializeField] private int chunksPerSide = 12;
+        [SerializeField] private int quadsPerChunk = 16;
         [SerializeField] private Material snowMaterial;
         [SerializeField] private Transform chunksRoot;
 
         [Header("3-Zone Depth & Perlin Noise Dunes")]
-        [SerializeField] private Vector3 baseCenter = Vector3.zero;
-        [SerializeField] private float baseClearRadius = 7.4f;
+        [SerializeField] private Vector3 baseCenter = new Vector3(0f, 0f, -6f);
+        [SerializeField] private float baseClearRadius = 0f;
         [SerializeField] private float baseEdgeTransition = 2.0f;
-        [SerializeField] private float outerZoneFullRadius = 27.5f;
+        [SerializeField] private float outerZoneFullRadius = 38.0f;
         [SerializeField] private float midHeightMin = 0.38f;
         [SerializeField] private float midHeightMax = 0.65f;
-        [SerializeField] private float outerHeightMin = 0.82f;
-        [SerializeField] private float outerHeightMax = 1.20f;
-        [SerializeField] private float primaryNoiseScale = 0.058f;
-        [SerializeField] private float detailNoiseScale = 0.145f;
+        [SerializeField] private float outerHeightMin = 0.85f;
+        [SerializeField] private float outerHeightMax = 1.25f;
+        [SerializeField] private float primaryNoiseScale = 0.052f;
+        [SerializeField] private float detailNoiseScale = 0.135f;
         [SerializeField] private Vector2 noiseOffset = new Vector2(17.3f, 41.7f);
 
         [Header("Carving, Anti Z-Fighting & Snow Value")]
@@ -51,11 +60,12 @@ namespace CleanSnow.Snow
         [SerializeField] private Color snowCrestColor = Color.white;
         [SerializeField] private Color snowIceTintColor = new Color(0.863f, 0.933f, 1.0f, 1f);
 
-        [Header("Safe Zones & Hidden Key Placement")]
+        [Header("Indoor Exclusion, Safe Zones & Hidden Key Placement")]
+        [SerializeField] private ExclusionBox[] indoorExclusionBoxes;
         [SerializeField] private SafeZone[] safeZones;
-        [SerializeField] private Vector3 spawnReferencePoint = new Vector3(0f, 0f, -3.5f);
-        [SerializeField] private float minKeyDistanceFromSpawn = 25.5f;
-        [SerializeField] private float keyWallMargin = 2.5f;
+        [SerializeField] private Vector3 spawnReferencePoint = new Vector3(0f, 0f, -7.2f);
+        [SerializeField] private float minKeyDistanceFromSpawn = 36.0f;
+        [SerializeField] private float keyWallMargin = 3.0f;
 
         private int vertsPerSideGlobal;
         private float vertexSpacing;
@@ -202,11 +212,35 @@ namespace CleanSnow.Snow
 
         private float ComputeInitialHeightAtWorld(float wx, float wz)
         {
+            float zoneMask = 1.0f;
+
+            // Keep snow strictly out of the warehouse interior and front porch apron.
+            if (indoorExclusionBoxes != null)
+            {
+                for (int i = 0; i < indoorExclusionBoxes.Length; i++)
+                {
+                    ExclusionBox box = indoorExclusionBoxes[i];
+                    float halfX = Mathf.Max(0f, box.size.x * 0.5f);
+                    float halfZ = Mathf.Max(0f, box.size.z * 0.5f);
+                    float dx = Mathf.Max(0f, Mathf.Abs(wx - box.center.x) - halfX);
+                    float dz = Mathf.Max(0f, Mathf.Abs(wz - box.center.z) - halfZ);
+                    float boxDist = Mathf.Sqrt(dx * dx + dz * dz);
+
+                    if (boxDist <= 0.0001f)
+                        return 0f;
+
+                    if (box.edgeFeather > 0.01f)
+                        zoneMask *= Mathf.SmoothStep(0f, 1f, boxDist / box.edgeFeather);
+                }
+            }
+
             float baseDx = wx - baseCenter.x;
             float baseDz = wz - baseCenter.z;
             float distFromBase = Mathf.Sqrt(baseDx * baseDx + baseDz * baseDz);
 
-            float zoneMask = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(baseClearRadius, baseClearRadius + baseEdgeTransition, distFromBase));
+            if (baseClearRadius > 0.01f)
+                zoneMask *= Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(baseClearRadius, baseClearRadius + baseEdgeTransition, distFromBase));
+
             if (zoneMask <= 0.001f)
                 return 0f;
 
@@ -230,7 +264,8 @@ namespace CleanSnow.Snow
             if (zoneMask <= 0.001f)
                 return 0f;
 
-            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(baseClearRadius + baseEdgeTransition, outerZoneFullRadius, distFromBase));
+            float rampStart = baseClearRadius > 0.01f ? (baseClearRadius + baseEdgeTransition) : 8.0f;
+            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(rampStart, outerZoneFullRadius, distFromBase));
             float minH = Mathf.Lerp(midHeightMin, outerHeightMin, radialT);
             float maxH = Mathf.Lerp(midHeightMax, outerHeightMax, radialT);
 

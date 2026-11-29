@@ -43,5 +43,16 @@ namespace CleanSnow.Upgrades
             costIncreasePerLevel = 16,
             bonusPerLevel = 0.75f
         };
+
+        public StatUpgradeSpec thermalSuitSpec = new StatUpgradeSpec
+        {
+            type = StatUpgradeType.ThermalSuit,
+            displayNameVi = "Áo giữ nhiệt",
+            unitSuffix = "% giảm lạnh",
+            maxLevel = 8,
+            baseCost = 22,
+            costIncreasePerLevel = 18,
+            bonusPerLevel = 13f
+        };
     }
 }

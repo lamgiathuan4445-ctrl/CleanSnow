@@ -6,7 +6,8 @@ namespace CleanSnow.Upgrades
     {
         ClearingRadius,
         BagCapacity,
-        MoveSpeed
+        MoveSpeed,
+        ThermalSuit
     }
 
     [Serializable]
