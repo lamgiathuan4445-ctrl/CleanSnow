@@ -24,6 +24,7 @@ namespace CleanSnow.Core
         public enum MissionState
         {
             FindCarKey,
+            KeySpawned,
             ReturnToCar,
             Completed
         }
@@ -73,10 +74,39 @@ namespace CleanSnow.Core
             if (parkedCar != null)
                 parkedCar.SetKeyReadyBeacon(false);
 
-            if (hiddenCarKey != null && SnowGridManager.Instance != null)
-                hiddenCarKey.BindToWorldPosition(SnowGridManager.Instance.KeyWorldPosition);
+            if (hiddenCarKey != null)
+            {
+                Vector3 rewardPos = parkedCar != null
+                    ? parkedCar.transform.position + new Vector3(0f, 0f, -3.0f)
+                    : new Vector3(0f, 0f, 5.2f);
+                hiddenCarKey.PrepareFor100PercentReward(rewardPos);
+            }
+
+            if (ZoneManager.Instance != null)
+            {
+                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
+                ZoneManager.Instance.OnAllZonesCompleted += HandleAllZonesCompleted;
+            }
 
             SetCursorLocked(true);
+            OnMissionChanged?.Invoke(CurrentMission);
+        }
+
+        private void OnDestroy()
+        {
+            if (ZoneManager.Instance != null)
+                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
+        }
+
+        private void HandleAllZonesCompleted()
+        {
+            if (CurrentState != GameState.Playing || HasCarKey || CurrentMission == MissionState.KeySpawned)
+                return;
+
+            CurrentMission = MissionState.KeySpawned;
+            if (hiddenCarKey != null)
+                hiddenCarKey.SpawnRewardKey();
+
             OnMissionChanged?.Invoke(CurrentMission);
         }
 

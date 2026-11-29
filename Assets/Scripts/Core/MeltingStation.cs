@@ -63,11 +63,11 @@ namespace CleanSnow.Core
                 if (container == null || container.IsEmpty)
                     continue;
 
-                float withdrawn = container.WithdrawSnow(drainRate * Time.deltaTime);
+                float withdrawn = container.WithdrawSnowWithValue(drainRate * Time.deltaTime, out float weightedValue);
                 if (withdrawn <= 0f)
                     continue;
 
-                coinBuffer += withdrawn * coinsPerSnowUnit;
+                coinBuffer += weightedValue * coinsPerSnowUnit;
 
                 if (container.IsEmpty && coinBuffer >= 0.25f && coinBuffer < 1f)
                     coinBuffer = 1f;

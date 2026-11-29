@@ -29,7 +29,8 @@ namespace CleanSnow.Vehicles
         [SerializeField] private float turnSpeed = 95f;
         [SerializeField] private float mouseLookSensitivity = 0.12f;
         [SerializeField] private float interactDistance = 3.8f;
-        [SerializeField] private float arenaBoundLimit = 45.2f;
+        [SerializeField] private Vector2 minArenaBounds = new Vector2(-61.5f, -21.5f);
+        [SerializeField] private Vector2 maxArenaBounds = new Vector2(61.5f, 101.5f);
         [SerializeField] private float gravity = -18f;
 
         private CharacterController truckController;
@@ -206,8 +207,8 @@ namespace CleanSnow.Vehicles
                 ? exitPoint.position
                 : transform.position + transform.right * 2.1f;
 
-            targetPlayerPos.x = Mathf.Clamp(targetPlayerPos.x, -arenaBoundLimit, arenaBoundLimit);
-            targetPlayerPos.z = Mathf.Clamp(targetPlayerPos.z, -arenaBoundLimit, arenaBoundLimit);
+            targetPlayerPos.x = Mathf.Clamp(targetPlayerPos.x, minArenaBounds.x, maxArenaBounds.x);
+            targetPlayerPos.z = Mathf.Clamp(targetPlayerPos.z, minArenaBounds.y, maxArenaBounds.y);
             targetPlayerPos.y = 0f;
 
             playerController.transform.position = targetPlayerPos;

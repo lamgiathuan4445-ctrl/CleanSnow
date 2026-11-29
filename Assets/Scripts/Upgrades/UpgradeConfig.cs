@@ -16,10 +16,10 @@ namespace CleanSnow.Upgrades
             type = StatUpgradeType.ClearingRadius,
             displayNameVi = "Phạm vi xúc",
             unitSuffix = "m",
-            maxLevel = 8,
+            maxLevel = 10,
             baseCost = 20,
-            costIncreasePerLevel = 18,
-            bonusPerLevel = 0.35f
+            costIncreasePerLevel = 22,
+            bonusPerLevel = 0.40f
         };
 
         public StatUpgradeSpec capacitySpec = new StatUpgradeSpec
@@ -27,10 +27,10 @@ namespace CleanSnow.Upgrades
             type = StatUpgradeType.BagCapacity,
             displayNameVi = "Sức chứa túi",
             unitSuffix = "",
-            maxLevel = 8,
+            maxLevel = 10,
             baseCost = 15,
-            costIncreasePerLevel = 16,
-            bonusPerLevel = 15f
+            costIncreasePerLevel = 20,
+            bonusPerLevel = 18f
         };
 
         public StatUpgradeSpec speedSpec = new StatUpgradeSpec
@@ -38,10 +38,10 @@ namespace CleanSnow.Upgrades
             type = StatUpgradeType.MoveSpeed,
             displayNameVi = "Tốc độ chạy",
             unitSuffix = "m/s",
-            maxLevel = 8,
+            maxLevel = 10,
             baseCost = 20,
-            costIncreasePerLevel = 16,
-            bonusPerLevel = 0.75f
+            costIncreasePerLevel = 20,
+            bonusPerLevel = 0.70f
         };
 
         public StatUpgradeSpec thermalSuitSpec = new StatUpgradeSpec
@@ -49,10 +49,10 @@ namespace CleanSnow.Upgrades
             type = StatUpgradeType.ThermalSuit,
             displayNameVi = "Áo giữ nhiệt",
             unitSuffix = "% giảm lạnh",
-            maxLevel = 8,
+            maxLevel = 10,
             baseCost = 22,
-            costIncreasePerLevel = 18,
-            bonusPerLevel = 13f
+            costIncreasePerLevel = 22,
+            bonusPerLevel = 12f
         };
     }
 }

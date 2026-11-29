@@ -82,6 +82,21 @@ namespace CleanSnow.Upgrades
             OnUpgradesChanged?.Invoke();
         }
 
+        public bool TrySpendCoins(int amount)
+        {
+            if (amount < 0 || Coins < amount)
+                return false;
+
+            if (amount > 0)
+            {
+                Coins -= amount;
+                OnCoinsChanged?.Invoke(Coins);
+                OnUpgradesChanged?.Invoke();
+            }
+
+            return true;
+        }
+
         public bool TryUnlockShovel()
         {
             if (IsShovelUnlocked || snowShovelTool == null)

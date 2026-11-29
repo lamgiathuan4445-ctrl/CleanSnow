@@ -118,7 +118,13 @@ namespace CleanSnow.Snow
         public void OnSnowCollected(float amount)
         {
             if (snowContainer != null && amount > 0f)
-                snowContainer.AddSnow(amount);
+                snowContainer.AddSnow(amount, 1f);
+        }
+
+        public void OnSnowCollected(float amount, float coinMultiplier)
+        {
+            if (snowContainer != null && amount > 0f)
+                snowContainer.AddSnow(amount, coinMultiplier);
         }
 
         private void Start()
@@ -172,10 +178,17 @@ namespace CleanSnow.Snow
                 return;
             }
 
-            float cleared = grid.ClearSnowInRadius(this, snowContainer.RemainingSpace, Time.deltaTime, out Vector3 hitSnowPos, out int brokenLayerTier);
+            float cleared = grid.ClearSnowInRadius(
+                this,
+                snowContainer.RemainingSpace,
+                Time.deltaTime,
+                out Vector3 hitSnowPos,
+                out int brokenLayerTier,
+                out float weightedCollected);
             if (cleared > 0f)
             {
-                OnSnowCollected(cleared);
+                float avgMult = weightedCollected / Mathf.Max(0.0001f, cleared);
+                OnSnowCollected(cleared, avgMult);
                 IsActivelyClearing = true;
 
                 if (emitPlayerFeedback && AudioManager.Instance != null)

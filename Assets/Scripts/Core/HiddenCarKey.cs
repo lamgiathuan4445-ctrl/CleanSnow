@@ -14,6 +14,7 @@ namespace CleanSnow.Core
         [SerializeField] private Transform visualsRoot;
         [SerializeField] private SphereCollider pickupTrigger;
         [SerializeField] private Light glowLight;
+        [SerializeField] private GameObject lightBeaconPillar;
         [SerializeField] private float pickupRadius = 1.5f;
         [SerializeField] private float revealSnowHeightThreshold = 0.05f;
         [SerializeField] private float revealHeight = 0.42f;
@@ -41,6 +42,27 @@ namespace CleanSnow.Core
                 pickupTrigger.isTrigger = true;
                 pickupTrigger.radius = pickupRadius;
             }
+        }
+
+        /// <summary>
+        /// Places the key near the Parked Car in a hidden state until 100% map completion triggers SpawnRewardKey().
+        /// </summary>
+        public void PrepareFor100PercentReward(Vector3 worldPos)
+        {
+            isBound = false;
+            isCollected = false;
+            isRevealed = false;
+            revealAnimProgress = 0f;
+            transform.position = new Vector3(worldPos.x, 0f, worldPos.z);
+            SetHiddenState();
+        }
+
+        /// <summary>
+        /// Reveals the radiant Car Key and vertical light beacon once 100% of all map snow is cleared.
+        /// </summary>
+        public void SpawnRewardKey()
+        {
+            RevealKey(playFeedback: true);
         }
 
         public void BindToWorldPosition(Vector3 worldPos, float threshold = 0.05f)
@@ -73,6 +95,9 @@ namespace CleanSnow.Core
 
             if (glowLight != null)
                 glowLight.enabled = false;
+
+            if (lightBeaconPillar != null)
+                lightBeaconPillar.SetActive(false);
         }
 
         private void RevealKey(bool playFeedback)
@@ -97,6 +122,9 @@ namespace CleanSnow.Core
 
             if (glowLight != null)
                 glowLight.enabled = true;
+
+            if (lightBeaconPillar != null)
+                lightBeaconPillar.SetActive(true);
 
             if (playFeedback)
             {

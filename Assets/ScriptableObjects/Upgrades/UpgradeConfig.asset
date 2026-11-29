@@ -18,31 +18,31 @@ MonoBehaviour:
     type: 0
     displayNameVi: "Ph\u1EA1m vi x\xFAc"
     unitSuffix: m
-    maxLevel: 8
+    maxLevel: 10
     baseCost: 20
-    costIncreasePerLevel: 18
-    bonusPerLevel: 0.35
+    costIncreasePerLevel: 22
+    bonusPerLevel: 0.4
   capacitySpec:
     type: 1
     displayNameVi: "S\u1EE9c ch\u1EE9a t\xFAi"
     unitSuffix: 
-    maxLevel: 8
+    maxLevel: 10
     baseCost: 15
-    costIncreasePerLevel: 16
-    bonusPerLevel: 15
+    costIncreasePerLevel: 20
+    bonusPerLevel: 18
   speedSpec:
     type: 2
     displayNameVi: "T\u1ED1c \u0111\u1ED9 ch\u1EA1y"
     unitSuffix: m/s
-    maxLevel: 8
+    maxLevel: 10
     baseCost: 20
-    costIncreasePerLevel: 16
-    bonusPerLevel: 0.75
+    costIncreasePerLevel: 20
+    bonusPerLevel: 0.7
   thermalSuitSpec:
     type: 3
     displayNameVi: "\xC1o gi\u1EEF nhi\u1EC7t"
     unitSuffix: "% gi\u1EA3m l\u1EA1nh"
-    maxLevel: 8
+    maxLevel: 10
     baseCost: 22
-    costIncreasePerLevel: 18
-    bonusPerLevel: 13
+    costIncreasePerLevel: 22
+    bonusPerLevel: 12

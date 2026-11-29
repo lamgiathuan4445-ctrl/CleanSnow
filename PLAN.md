@@ -402,3 +402,25 @@ Assets/
 - [x] **3. Nâng cấp Áo giữ nhiệt (`ThermalSuit`) trong `UpgradeManager`**
   - [x] Cập nhật [UpgradeDefinition.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeDefinition.cs), [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs) & `UpgradeConfig.asset`: thêm `StatUpgradeType.ThermalSuit` (`"Áo giữ nhiệt"`, tối đa `8` cấp, giảm `13%/cấp` tốc độ mất thân nhiệt ngoài trời).
   - [x] Cập nhật [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) & [UpgradePanelUI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/UpgradePanelUI.cs): bố cục `5 × 2` có dòng `ThermalSuitRow` đồng bộ hệ số chống lạnh sang `PlayerTemperature`.
+
+---
+
+### Mở rộng Map `128m × 128m`, 4 Khu vực mở khóa & Điều kiện thắng `100%` Tuyết *(Đã hoàn tất, sẵn sàng Play test)*
+
+- [x] **1. Commit checkpoint GitHub & Mở rộng Map `128m × 128m` chia 4 Khu vực (`ZoneManager` + `ZoneUnlockGate`)**
+  - [x] Commit và push lên `origin main` với message `"Checkpoint before 128x128 Unlockable Zones and 100% Clear Win"`.
+  - [x] Tạo [ZoneManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/ZoneManager.cs) chia map `128m × 128m` (`X ∈ [-64, 64]`, `Z ∈ [-24, 104]`) thành 4 Khu vực liên thông khớp ranh giới `SnowChunk` (`16 × 16` mảnh × `14` quads, đỉnh `~0.57m`):
+    1. **Khu 1 — Sân Nhà Kho** (Mở sẵn, tuyết `0.4m`, hệ số tiền `x1.0`, thưởng hoàn thành `+100 Xu`).
+    2. **Khu 2 — Bãi Tập Kết** (`150 Coins`, tuyết `0.7m`, hệ số tiền `x1.5`, thưởng `+250 Xu`).
+    3. **Khu 3 — Trạm Năng Lượng** (`450 Coins`, tuyết `1.0m`, hệ số tiền `x2.2`, thưởng `+500 Xu`).
+    4. **Khu 4 — Bãi Trực Thăng Bắc Cực** (`1000 Coins`, tuyết `1.3m`, hệ số tiền `x3.0`, thưởng `+1000 Xu`).
+  - [x] Tạo [ZoneUnlockGate.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/ZoneUnlockGate.cs) gắn lên 3 cổng (`Z = 16, 48, 72`) có hàng rào `BoxCollider` + `NavMeshObstacle (carving = true)`, bệ mở khóa phát sáng đổi màu theo số `Coins`, biển 3D tiếng Việt (`Mở khóa Khu X - Giá Coins [E]`) và hạt nổ băng tuyết khi nhấn `[E]`.
+  - [x] Cập nhật [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs), [SnowContainer.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowContainer.cs), [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs) và [MeltingStation.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/MeltingStation.cs): chặn xúc tuyết & chặn `SnowRobotAI` vào khu chưa mở, nhân hệ số tiền tuyết theo từng khu khi quy đổi.
+  - [x] Mở rộng `Ground`, tường collider, rào gỗ/thông/đèn viền `128m × 128m`, bổ sung cụm công trình Khu 2–4 (kèm Bãi Trực Thăng chữ **H** chìm dưới tuyết Khu 4) và re-bake `MainGame_NavMesh.asset`.
+- [x] **2. Điều kiện thắng Dọn sạch `100%` Tuyết & Tự hoàn thành `98.5% -> 100%`**
+  - [x] Kích hoạt quy tắc `98.5% -> 100%` cho từng khu trong `ZoneManager` & `SnowGridManager.ForceClearZone(zoneIndex)`: tự tan sạch `1.5%` vụn tuyết còn lại, thưởng `Coins` hoàn thành khu và hiện banner chúc mừng.
+  - [x] Bỏ giấu chìa khóa ngẫu nhiên: cập nhật [HiddenCarKey.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HiddenCarKey.cs), [HiddenCarKey.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/World/HiddenCarKey.prefab) và [GameManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/GameManager.cs) để tự động bật Chìa khóa xe rực sáng kèm cột sáng vàng (`LightBeaconPillar`) ngay trước `ParkedCar` khi cả 4 khu đạt `100%`.
+- [x] **3. Cập nhật HUD & Cân bằng Nâng cấp `Cấp 10`**
+  - [x] Cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) & [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab): hiển thị **`Tổng tuyết đã dọn: XX.X%`**, panel **`Khu hiện tại (Khu X/4): XX%`** và `EventToastBanner`.
+  - [x] Nâng giới hạn nâng cấp lên `Cấp 10` trong [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs) & `UpgradeConfig.asset` cho cả 4 chỉ số (`Phạm vi xúc`, `Sức chứa túi`, `Tốc độ chạy`, `Áo giữ nhiệt`), cập nhật [SnowPlowTruck.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Vehicles/SnowPlowTruck.cs) & [PlayerTemperature.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerTemperature.cs) khớp map `128m × 128m`.
+- [ ] **4. Người dùng Play test mở cổng 4 khu vực và chinh phục `100%` tuyết**

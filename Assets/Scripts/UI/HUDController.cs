@@ -5,11 +5,13 @@ using CleanSnow.Core;
 using CleanSnow.Player;
 using CleanSnow.Snow;
 using CleanSnow.Upgrades;
+using CleanSnow.Vehicles;
 
 namespace CleanSnow.UI
 {
     /// <summary>
-    /// Controls the Vietnamese top HUD, smooth bag slider tween, mission banner, and FPP center crosshair.
+    /// Controls the Vietnamese top HUD, smooth bag/zone sliders, mission banner,
+    /// cold survival feedback, zone unlock/completion banners, and FPP center crosshair.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
@@ -58,18 +60,32 @@ namespace CleanSnow.UI
         [SerializeField] private TMP_Text coldWarningText;
         [SerializeField] private CanvasGroup coldWarningCanvasGroup;
         [SerializeField] private float criticalColdThreshold = 15f;
+        [Header("Freeze Flash & Rescue Toast")]
         [SerializeField] private UnityEngine.UI.Image freezeFlashImage;
         [SerializeField] private GameObject freezeToastObject;
         [SerializeField] private TMP_Text freezeToastText;
 
+        [Header("Zone Progress & Event Banner")]
+        [SerializeField] private TMP_Text zoneProgressText;
+        [SerializeField] private UnityEngine.UI.Slider zoneProgressSlider;
+        [SerializeField] private UnityEngine.UI.Image zoneProgressFillImage;
+        [SerializeField] private Color zoneNormalColor = new Color(0.22f, 0.78f, 0.98f, 1f);
+        [SerializeField] private Color zoneCompleteColor = new Color(0.16f, 0.85f, 0.48f, 1f);
+        [SerializeField] private GameObject eventBannerObject;
+        [SerializeField] private TMP_Text eventBannerText;
+
         private SnowContainer trackedSnowContainer;
+        private PlayerController playerController;
+        private SnowPlowTruck snowPlowTruck;
         private string trackedContainerLabel = "Túi tuyết";
         private float targetBagRatio;
+        private float targetZoneRatio;
         private float targetTemperatureRatio = 1f;
         private float latestTemperature = 100f;
         private bool latestIsWarm = true;
         private int lastCoins = -1;
         private float toastHideTimer;
+        private float eventBannerTimer;
         private Coroutine freezeFlashCoroutine;
 
         private void Awake()
@@ -108,10 +124,25 @@ namespace CleanSnow.UI
                 playerTemperature.OnPlayerFrozen -= HandlePlayerFrozen;
                 playerTemperature.OnPlayerFrozen += HandlePlayerFrozen;
             }
+
+            if (ZoneManager.Instance != null)
+            {
+                ZoneManager.Instance.OnZoneUnlocked -= HandleZoneUnlocked;
+                ZoneManager.Instance.OnZoneUnlocked += HandleZoneUnlocked;
+                ZoneManager.Instance.OnZoneProgressChanged -= HandleZoneProgressChanged;
+                ZoneManager.Instance.OnZoneProgressChanged += HandleZoneProgressChanged;
+                ZoneManager.Instance.OnZoneCompleted -= HandleZoneCompleted;
+                ZoneManager.Instance.OnZoneCompleted += HandleZoneCompleted;
+                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
+                ZoneManager.Instance.OnAllZonesCompleted += HandleAllZonesCompleted;
+            }
         }
 
         private void Start()
         {
+            playerController = FindFirstObjectByType<PlayerController>();
+            snowPlowTruck = FindFirstObjectByType<SnowPlowTruck>(FindObjectsInactive.Include);
+
             if (SnowGridManager.Instance != null)
             {
                 SnowGridManager.Instance.OnSnowProgressChanged -= UpdateSnowProgress;
@@ -161,6 +192,20 @@ namespace CleanSnow.UI
                 if (temperatureSlider != null)
                     temperatureSlider.value = targetTemperatureRatio;
             }
+
+            if (ZoneManager.Instance != null)
+            {
+                ZoneManager.Instance.OnZoneUnlocked -= HandleZoneUnlocked;
+                ZoneManager.Instance.OnZoneUnlocked += HandleZoneUnlocked;
+                ZoneManager.Instance.OnZoneProgressChanged -= HandleZoneProgressChanged;
+                ZoneManager.Instance.OnZoneProgressChanged += HandleZoneProgressChanged;
+                ZoneManager.Instance.OnZoneCompleted -= HandleZoneCompleted;
+                ZoneManager.Instance.OnZoneCompleted += HandleZoneCompleted;
+                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
+                ZoneManager.Instance.OnAllZonesCompleted += HandleAllZonesCompleted;
+            }
+
+            RefreshCurrentZoneDisplay(immediate: true);
         }
 
         private void OnDisable()
@@ -184,6 +229,14 @@ namespace CleanSnow.UI
             {
                 playerTemperature.OnTemperatureChanged -= UpdateTemperature;
                 playerTemperature.OnPlayerFrozen -= HandlePlayerFrozen;
+            }
+
+            if (ZoneManager.Instance != null)
+            {
+                ZoneManager.Instance.OnZoneUnlocked -= HandleZoneUnlocked;
+                ZoneManager.Instance.OnZoneProgressChanged -= HandleZoneProgressChanged;
+                ZoneManager.Instance.OnZoneCompleted -= HandleZoneCompleted;
+                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
             }
         }
 
@@ -221,6 +274,10 @@ namespace CleanSnow.UI
             if (temperatureSlider != null && Mathf.Abs(temperatureSlider.value - targetTemperatureRatio) > 0.001f)
                 temperatureSlider.value = Mathf.Lerp(temperatureSlider.value, targetTemperatureRatio, Time.deltaTime * 12f);
 
+            if (zoneProgressSlider != null && Mathf.Abs(zoneProgressSlider.value - targetZoneRatio) > 0.001f)
+                zoneProgressSlider.value = Mathf.Lerp(zoneProgressSlider.value, targetZoneRatio, Time.deltaTime * 12f);
+
+            RefreshCurrentZoneDisplay(immediate: false);
             UpdateFrostAndColdFeedback();
 
             bool showCrosshair = GameManager.Instance == null || !GameManager.Instance.IsGameplayInputLocked;
@@ -261,7 +318,7 @@ namespace CleanSnow.UI
         private void UpdateSnowProgress(float percent)
         {
             if (snowPercentText != null)
-                snowPercentText.text = $"Tuyết đã dọn: {percent:F0}%";
+                snowPercentText.text = $"Tổng tuyết đã dọn: {percent:F1}%";
         }
 
         private void UpdateCoins(int coins)
@@ -310,16 +367,88 @@ namespace CleanSnow.UI
             switch (mission)
             {
                 case GameManager.MissionState.FindCarKey:
-                    missionText.text = "Nhiệm vụ: Hãy dọn tuyết để tìm Chìa khóa xe!";
+                    missionText.text = "Nhiệm vụ: Mở khóa 4 khu và dọn sạch 100% tuyết để nhận Chìa khóa xe!";
+                    break;
+                case GameManager.MissionState.KeySpawned:
+                    missionText.text = "Tuyệt vời! Đã dọn 100% tuyết — Hãy nhặt Chìa khóa xe phát sáng trước Xe hơi!";
+                    FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
                     break;
                 case GameManager.MissionState.ReturnToCar:
-                    missionText.text = "Nhiệm vụ: Đã có chìa khóa! Quay lại xe hơi!";
+                    missionText.text = "Nhiệm vụ: Đã có chìa khóa! Quay lại chạm vào Xe hơi!";
                     FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
                     break;
                 case GameManager.MissionState.Completed:
                     missionText.text = "Hoàn thành! Xe đã sẵn sàng về nhà!";
                     break;
             }
+        }
+
+        public void ShowEventBanner(string message, float duration = 4.0f)
+        {
+            if (eventBannerObject == null || eventBannerText == null)
+                return;
+
+            eventBannerText.text = message;
+            eventBannerObject.SetActive(true);
+            eventBannerTimer = duration;
+            FeedbackManager.Instance?.PunchScale(eventBannerObject.transform, 1.08f, 0.2f);
+        }
+
+        private void HandleZoneUnlocked(ZoneManager.SnowZoneData zone)
+        {
+            if (zone != null)
+                ShowEventBanner($"Đã mở khóa {zone.zoneNameVi}! (Hệ số tiền x{zone.coinValueMultiplier:0.#})", 4.0f);
+            RefreshCurrentZoneDisplay(immediate: false);
+        }
+
+        private void HandleZoneProgressChanged(ZoneManager.SnowZoneData zone)
+        {
+            RefreshCurrentZoneDisplay(immediate: false);
+        }
+
+        private void HandleZoneCompleted(ZoneManager.SnowZoneData zone)
+        {
+            if (zone == null)
+                return;
+
+            string bonusNote = zone.completionBonusCoins > 0 ? $" Thưởng +{zone.completionBonusCoins} Xu!" : string.Empty;
+            ShowEventBanner($"Hoàn thành {zone.zoneNameVi} (100%)!{bonusNote}", 4.5f);
+            RefreshCurrentZoneDisplay(immediate: true);
+        }
+
+        private void HandleAllZonesCompleted()
+        {
+            ShowEventBanner("Tuyệt vời! Đã dọn sạch 100% tuyết — Chìa khóa xe đã xuất hiện!", 6.5f);
+            RefreshCurrentZoneDisplay(immediate: true);
+        }
+
+        private void RefreshCurrentZoneDisplay(bool immediate)
+        {
+            if (ZoneManager.Instance == null || zoneProgressText == null)
+                return;
+
+            Vector3 activePos = Vector3.zero;
+            if (snowPlowTruck != null && snowPlowTruck.IsPlayerDriving)
+                activePos = snowPlowTruck.transform.position;
+            else if (playerController != null)
+                activePos = playerController.transform.position;
+
+            int idx = ZoneManager.Instance.GetPlayerCurrentZoneIndex(activePos);
+            ZoneManager.SnowZoneData zone = ZoneManager.Instance.GetZone(idx);
+            if (zone == null)
+                return;
+
+            float pct = zone.ClearedPercent;
+            zoneProgressText.text = zone.isCompleted
+                ? $"Khu hiện tại ({zone.shortLabelVi}): 100% (Xong)"
+                : $"Khu hiện tại ({zone.shortLabelVi}): {pct:F0}%";
+
+            targetZoneRatio = Mathf.Clamp01(pct / 100f);
+            if (immediate && zoneProgressSlider != null)
+                zoneProgressSlider.value = targetZoneRatio;
+
+            if (zoneProgressFillImage != null)
+                zoneProgressFillImage.color = zone.isCompleted ? zoneCompleteColor : zoneNormalColor;
         }
 
         private void UpdateTemperature(float current, float max, bool isWarm)
@@ -378,6 +507,13 @@ namespace CleanSnow.UI
                 toastHideTimer -= Time.unscaledDeltaTime;
                 if (toastHideTimer <= 0f && freezeToastObject != null)
                     freezeToastObject.SetActive(false);
+            }
+
+            if (eventBannerTimer > 0f)
+            {
+                eventBannerTimer -= Time.unscaledDeltaTime;
+                if (eventBannerTimer <= 0f && eventBannerObject != null)
+                    eventBannerObject.SetActive(false);
             }
         }
 
