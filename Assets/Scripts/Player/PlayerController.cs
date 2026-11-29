@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 using CleanSnow.Core;
+using CleanSnow.Snow;
 
 namespace CleanSnow.Player
 {
@@ -20,6 +21,19 @@ namespace CleanSnow.Player
         [Header("Movement")]
         [SerializeField] private float moveSpeed = 6.5f;
         [SerializeField] private float gravity = -18f;
+
+        [Header("Snow Surface (snow hills are solid, like packed sand)")]
+        [Tooltip("How deep the feet sink into soft snow before standing on it.")]
+        [SerializeField] private float snowSinkDepth = 0.28f;
+        [Tooltip("Rise/run above which a carved snow wall blocks walking (1.25 ≈ 51°).")]
+        [SerializeField] private float maxSnowClimbSlope = 1.25f;
+        [Tooltip("Walls lower than this can always be stepped onto.")]
+        [SerializeField] private float maxSnowStepUp = 0.6f;
+        [Tooltip("Keeps the player glued to the snow while walking downhill.")]
+        [SerializeField] private float snowSnapDownDistance = 0.45f;
+
+        private bool groundedOnSnow;
+        private float steepSnowBlockedTimer;
 
         private CharacterController characterController;
         private InputAction moveAction;
@@ -102,24 +116,57 @@ namespace CleanSnow.Player
             if (moveDir.sqrMagnitude > 1f)
                 moveDir.Normalize();
 
-            if (characterController.isGrounded && verticalVelocity < 0f)
+            if (IsGrounded() && verticalVelocity < 0f)
                 verticalVelocity = -2f;
             else
                 verticalVelocity += gravity * Time.deltaTime;
 
             Vector3 velocity = moveDir * moveSpeed;
             velocity.y = verticalVelocity;
-            characterController.Move(velocity * Time.deltaTime);
+            MoveWithSnowSupport(velocity * Time.deltaTime);
         }
 
         private void ApplyGravityOnly()
         {
-            if (characterController.isGrounded && verticalVelocity < 0f)
+            if (IsGrounded() && verticalVelocity < 0f)
                 verticalVelocity = -2f;
             else
                 verticalVelocity += gravity * Time.deltaTime;
 
-            characterController.Move(new Vector3(0f, verticalVelocity, 0f) * Time.deltaTime);
+            MoveWithSnowSupport(new Vector3(0f, verticalVelocity, 0f) * Time.deltaTime);
+        }
+
+        private bool IsGrounded() => characterController.isGrounded || groundedOnSnow;
+
+        /// <summary>
+        /// Moves the CharacterController, then resolves it against the deformable snow heightfield
+        /// (which has no MeshCollider) so snow hills & mountains are solid and walkable instead of walk-through.
+        /// </summary>
+        private void MoveWithSnowSupport(Vector3 displacement)
+        {
+            Vector3 previousPosition = transform.position;
+            characterController.Move(displacement);
+
+            SnowGridManager grid = SnowGridManager.Instance;
+            if (grid == null || !characterController.enabled)
+            {
+                groundedOnSnow = false;
+                return;
+            }
+
+            bool canSnap = groundedOnSnow && verticalVelocity <= 0f;
+            groundedOnSnow = grid.ResolveCharacterOnSnow(
+                characterController,
+                previousPosition,
+                canSnap,
+                snowSinkDepth,
+                maxSnowClimbSlope,
+                maxSnowStepUp,
+                snowSnapDownDistance,
+                ref steepSnowBlockedTimer);
+
+            if (groundedOnSnow && verticalVelocity < -2f)
+                verticalVelocity = -2f;
         }
     }
 }

@@ -3,10 +3,10 @@ Shader "CleanSnow/URP Snow VertexColor"
     Properties
     {
         _BaseColor ("Base Color", Color) = (1, 1, 1, 1)
-        _ShadowTint ("Ice Shadow Tint", Color) = (0.863, 0.933, 1.0, 1)
-        _Smoothness ("Smoothness", Range(0, 1)) = 0.20
+        _ShadowTint ("Ice Shadow Tint", Color) = (0.75, 0.88, 1.0, 1)
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.12
         _Metallic ("Metallic", Range(0, 1)) = 0.0
-        _SparkleStrength ("Subtle Frost Sheen", Range(0, 0.5)) = 0.08
+        _SparkleStrength ("Subtle Frost Sheen", Range(0, 0.5)) = 0.04
     }
 
     SubShader

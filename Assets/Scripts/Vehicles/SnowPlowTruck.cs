@@ -47,6 +47,8 @@ namespace CleanSnow.Vehicles
         private float cabinYaw;
         private float cabinPitch;
         private float verticalVelocity;
+        private bool truckGroundedOnSnow;
+        private float truckSteepBlockedTimer;
         private Vector3 savedCamLocalPos = new Vector3(0f, 1.6f, 0f);
         private bool wasPromptShown;
 
@@ -249,13 +251,34 @@ namespace CleanSnow.Vehicles
             float speed = throttle >= 0f ? forwardSpeed : reverseSpeed;
             Vector3 horizMove = transform.forward * (throttle * speed);
 
-            if (truckController.isGrounded && verticalVelocity < 0f)
+            if ((truckController.isGrounded || truckGroundedOnSnow) && verticalVelocity < 0f)
                 verticalVelocity = -2f;
             else
                 verticalVelocity += gravity * Time.deltaTime;
 
             Vector3 velocity = horizMove + Vector3.up * verticalVelocity;
-            truckController.Move(velocity * Time.deltaTime);
+            MoveTruckWithSnowSupport(velocity * Time.deltaTime);
+        }
+
+        private void MoveTruckWithSnowSupport(Vector3 displacement)
+        {
+            Vector3 previousPosition = transform.position;
+            truckController.Move(displacement);
+
+            SnowGridManager grid = SnowGridManager.Instance;
+            if (grid == null || !truckController.enabled)
+            {
+                truckGroundedOnSnow = false;
+                return;
+            }
+
+            bool canSnap = truckGroundedOnSnow && verticalVelocity <= 0f;
+            truckGroundedOnSnow = grid.ResolveCharacterOnSnow(
+                truckController, previousPosition, canSnap,
+                0.35f, 1.1f, 0.55f, 0.5f, ref truckSteepBlockedTimer);
+
+            if (truckGroundedOnSnow && verticalVelocity < -2f)
+                verticalVelocity = -2f;
         }
 
         private void HandleCabinLook()
@@ -280,12 +303,12 @@ namespace CleanSnow.Vehicles
             if (truckController == null || !truckController.enabled)
                 return;
 
-            if (truckController.isGrounded && verticalVelocity < 0f)
+            if ((truckController.isGrounded || truckGroundedOnSnow) && verticalVelocity < 0f)
                 verticalVelocity = -2f;
             else
                 verticalVelocity += gravity * Time.deltaTime;
 
-            truckController.Move(new Vector3(0f, verticalVelocity, 0f) * Time.deltaTime);
+            MoveTruckWithSnowSupport(new Vector3(0f, verticalVelocity, 0f) * Time.deltaTime);
         }
     }
 }

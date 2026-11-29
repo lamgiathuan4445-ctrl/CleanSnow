@@ -245,15 +245,25 @@ namespace CleanSnow.AI
                 return;
 
             float speed = agent.velocity.magnitude;
+
+            // NavMesh lives at ground level; ride the visuals on top of snow hills so robots never look buried inside them.
+            float targetSnowLift = 0f;
+            if (SnowGridManager.Instance != null)
+                targetSnowLift = Mathf.Max(0f, SnowGridManager.Instance.GetSupportYAtWorldPos(transform.position, 0.3f) - transform.position.y);
+            currentSnowLift = Mathf.Lerp(currentSnowLift, targetSnowLift, Time.deltaTime * 10f);
+            Vector3 liftedBase = visualsBaseLocalPos + new Vector3(0f, currentSnowLift / Mathf.Max(0.01f, transform.lossyScale.y), 0f);
+
             if (speed > 0.2f || (clearerAgent != null && clearerAgent.IsActivelyClearing))
             {
                 float bob = Mathf.Sin(Time.time * 12f + robotIndex) * 0.025f;
-                visualsRoot.localPosition = visualsBaseLocalPos + new Vector3(0f, bob, 0f);
+                visualsRoot.localPosition = liftedBase + new Vector3(0f, bob, 0f);
             }
             else
             {
-                visualsRoot.localPosition = Vector3.Lerp(visualsRoot.localPosition, visualsBaseLocalPos, Time.deltaTime * 8f);
+                visualsRoot.localPosition = Vector3.Lerp(visualsRoot.localPosition, liftedBase, Time.deltaTime * 8f);
             }
         }
+
+        private float currentSnowLift;
     }
 }

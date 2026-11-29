@@ -82,10 +82,10 @@ namespace CleanSnow.Core
                 hiddenCarKey.PrepareFor100PercentReward(rewardPos);
             }
 
-            if (ZoneManager.Instance != null)
+            if (SnowGridManager.Instance != null)
             {
-                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
-                ZoneManager.Instance.OnAllZonesCompleted += HandleAllZonesCompleted;
+                SnowGridManager.Instance.OnMapCleared100Percent -= HandleMapCleared100Percent;
+                SnowGridManager.Instance.OnMapCleared100Percent += HandleMapCleared100Percent;
             }
 
             SetCursorLocked(true);
@@ -94,11 +94,11 @@ namespace CleanSnow.Core
 
         private void OnDestroy()
         {
-            if (ZoneManager.Instance != null)
-                ZoneManager.Instance.OnAllZonesCompleted -= HandleAllZonesCompleted;
+            if (SnowGridManager.Instance != null)
+                SnowGridManager.Instance.OnMapCleared100Percent -= HandleMapCleared100Percent;
         }
 
-        private void HandleAllZonesCompleted()
+        private void HandleMapCleared100Percent()
         {
             if (CurrentState != GameState.Playing || HasCarKey || CurrentMission == MissionState.KeySpawned)
                 return;

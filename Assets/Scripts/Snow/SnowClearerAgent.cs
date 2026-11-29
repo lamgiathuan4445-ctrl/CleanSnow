@@ -19,7 +19,7 @@ namespace CleanSnow.Snow
         [Header("Mode & Raycast")]
         [SerializeField] private ClearingOriginMode originMode = ClearingOriginMode.CrosshairRaycast;
         [SerializeField] private Camera raycastCamera;
-        [SerializeField] private float reachDistance = 3.8f;
+        [SerializeField] private float reachDistance = 4.2f;
         [SerializeField] private LayerMask groundLayerMask = ~0;
         [SerializeField] private Vector3 transformOffset = Vector3.zero;
 
@@ -239,6 +239,16 @@ namespace CleanSnow.Snow
             }
 
             Ray ray = raycastCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+
+            // Raymarch the elevated snow mesh first so players can directly carve 3.5m - 6.5m snow mountain slopes.
+            if (SnowGridManager.Instance != null &&
+                SnowGridManager.Instance.RaycastSnowSurface(ray, reachDistance, out Vector3 snowHit))
+            {
+                ClearingOrigin = snowHit;
+                IsAimingAtValidGround = true;
+                return true;
+            }
+
             if (Physics.Raycast(ray, out RaycastHit hit, reachDistance, groundLayerMask, QueryTriggerInteraction.Ignore))
             {
                 ClearingOrigin = hit.point;

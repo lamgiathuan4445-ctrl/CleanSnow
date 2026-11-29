@@ -204,7 +204,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   originMode: 0
   raycastCamera: {fileID: 4136464452533048085}
-  reachDistance: 3.8
+  reachDistance: 4.2
   groundLayerMask:
     serializedVersion: 2
     m_Bits: 256

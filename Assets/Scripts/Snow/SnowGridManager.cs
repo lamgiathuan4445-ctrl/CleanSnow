@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using CleanSnow.Core;
 
 namespace CleanSnow.Snow
 {
     /// <summary>
-    /// Manages a seamless 128m x 128m chunked deformable snow mesh (16x16 SnowChunks) with Perlin drifts,
-    /// 4 unlockable snow zones, smooth falloff carving, 98.5%->100% zone auto-clear, and AI target lookup.
+    /// Manages a seamless 128m x 128m open deformable snow mesh (16x16 SnowChunks) with Perlin dunes,
+    /// giant diggable Gaussian snow mountains (3.5m - 6.5m), elevated slope raycasting,
+    /// height-based value rewards, and 98.5% -> 100% auto-completion.
     /// </summary>
     public class SnowGridManager : MonoBehaviour
     {
@@ -30,6 +30,15 @@ namespace CleanSnow.Snow
             public float edgeFeather;
         }
 
+        [Serializable]
+        public struct SnowMountainPeak
+        {
+            public string label;
+            public Vector2 centerXZ;
+            public float peakHeight;
+            public float radius;
+        }
+
         [Header("Chunked Deformable Mesh")]
         [SerializeField] private float mapSize = 128f;
         [SerializeField] private int chunksPerSide = 16;
@@ -38,23 +47,29 @@ namespace CleanSnow.Snow
         [SerializeField] private Material snowMaterial;
         [SerializeField] private Transform chunksRoot;
 
-        [Header("Perlin Dunes & Base Safe Transition")]
+        [Header("Base Terrain Dunes & Mountain Peaks")]
         [SerializeField] private Vector3 baseCenter = new Vector3(0f, 0f, -6f);
         [SerializeField] private float baseClearRadius = 0f;
-        [SerializeField] private float baseEdgeTransition = 2.0f;
+        [SerializeField] private float baseEdgeTransition = 2.2f;
+        [SerializeField] private float innerHeightMin = 0.40f;
+        [SerializeField] private float innerHeightMax = 0.68f;
+        [SerializeField] private float outerBaseHeightMin = 0.72f;
+        [SerializeField] private float outerBaseHeightMax = 1.15f;
         [SerializeField] private float primaryNoiseScale = 0.052f;
         [SerializeField] private float detailNoiseScale = 0.135f;
         [SerializeField] private Vector2 noiseOffset = new Vector2(17.3f, 41.7f);
+        [SerializeField] private SnowMountainPeak[] mountainPeaks;
 
-        [Header("Carving, Anti Z-Fighting & Snow Value")]
+        [Header("Carving, Anti Z-Fighting, Mountain Value & Completion")]
         [SerializeField] private float clearedHeightThreshold = 0.01f;
         [SerializeField] private float buriedVisualY = -0.08f;
-        [SerializeField] private float verticalDigScale = 0.55f;
-        [SerializeField] private float snowUnitsPerCubicMeter = 1.8f;
+        [SerializeField] private float verticalDigScale = 0.65f;
+        [SerializeField] private float snowUnitsPerCubicMeter = 1.6f;
+        [SerializeField] private float autoCompleteThresholdPercent = 98.5f;
 
         [Header("Vertex Color Shading (Linear Calibrated)")]
         [SerializeField] private Color snowCrestColor = Color.white;
-        [SerializeField] private Color snowIceTintColor = new Color(0.863f, 0.933f, 1.0f, 1f);
+        [SerializeField] private Color snowIceTintColor = new Color(0.75f, 0.88f, 1.0f, 1f);
 
         [Header("Indoor Exclusion & Safe Zones")]
         [SerializeField] private ExclusionBox[] indoorExclusionBoxes;
@@ -65,11 +80,9 @@ namespace CleanSnow.Snow
         private Vector3 gridOriginWorld;
         private float[] initialHeights;
         private float[] currentHeights;
-        private int[] vertexZoneIndices;
         private SnowChunk[,] chunks;
         private bool[,] dirtyChunks;
         private readonly List<SnowChunk> activeChunks = new List<SnowChunk>();
-        private readonly float[] zoneRemovedScratch = new float[8];
 
         private int lastReportedTenths = -1;
 
@@ -80,12 +93,14 @@ namespace CleanSnow.Snow
         public float ClearedHeightThreshold => clearedHeightThreshold;
         public float VertexSpacing => vertexSpacing;
         public float MapSize => mapSize;
+        public float MaxInitialSnowHeight { get; private set; }
+        public bool IsMapCompleted { get; private set; }
 
         public float ClearedPercent
         {
             get
             {
-                if (ZoneManager.Instance != null && ZoneManager.Instance.AllZonesCompleted)
+                if (IsMapCompleted)
                     return 100f;
                 if (TotalInitialSnow <= 0f)
                     return 100f;
@@ -94,6 +109,7 @@ namespace CleanSnow.Snow
         }
 
         public event Action<float> OnSnowProgressChanged;
+        public event Action OnMapCleared100Percent;
 
         private void Awake()
         {
@@ -104,7 +120,24 @@ namespace CleanSnow.Snow
             }
 
             Instance = this;
+            EnsureDefaultMountains();
             InitializeSnowField();
+        }
+
+        public void EnsureDefaultMountains()
+        {
+            if (mountainPeaks != null && mountainPeaks.Length >= 4)
+                return;
+
+            mountainPeaks = new SnowMountainPeak[]
+            {
+                new SnowMountainPeak { label = "Peak_FarNorth", centerXZ = new Vector2(0f, 86f), peakHeight = 6.5f, radius = 22f },
+                new SnowMountainPeak { label = "Peak_NE", centerXZ = new Vector2(38f, 72f), peakHeight = 6.2f, radius = 21f },
+                new SnowMountainPeak { label = "Peak_NW", centerXZ = new Vector2(-36f, 68f), peakHeight = 5.6f, radius = 19f },
+                new SnowMountainPeak { label = "Peak_East", centerXZ = new Vector2(42f, 26f), peakHeight = 4.5f, radius = 17f },
+                new SnowMountainPeak { label = "Peak_West", centerXZ = new Vector2(-42f, 22f), peakHeight = 4.2f, radius = 16f },
+                new SnowMountainPeak { label = "Peak_MidRidge", centerXZ = new Vector2(-18f, 42f), peakHeight = 3.6f, radius = 14f }
+            };
         }
 
         private void InitializeSnowField()
@@ -125,12 +158,7 @@ namespace CleanSnow.Snow
             for (int i = chunksRoot.childCount - 1; i >= 0; i--)
                 Destroy(chunksRoot.GetChild(i).gameObject);
 
-            ZoneManager zoneMgr = ZoneManager.Instance != null ? ZoneManager.Instance : FindFirstObjectByType<ZoneManager>();
-            if (zoneMgr != null)
-            {
-                zoneMgr.EnsureDefaultZones();
-                zoneMgr.ResetSnowTotals();
-            }
+            EnsureDefaultMountains();
 
             int totalQuadsPerSide = chunksPerSide * quadsPerChunk;
             vertsPerSideGlobal = totalQuadsPerSide + 1;
@@ -140,7 +168,6 @@ namespace CleanSnow.Snow
             int totalVerts = vertsPerSideGlobal * vertsPerSideGlobal;
             initialHeights = new float[totalVerts];
             currentHeights = new float[totalVerts];
-            vertexZoneIndices = new int[totalVerts];
             chunks = new SnowChunk[chunksPerSide, chunksPerSide];
             dirtyChunks = new bool[chunksPerSide, chunksPerSide];
             activeChunks.Clear();
@@ -148,6 +175,8 @@ namespace CleanSnow.Snow
             float cellArea = vertexSpacing * vertexSpacing;
             TotalInitialSnow = 0f;
             ActiveSnowVertexCount = 0;
+            MaxInitialSnowHeight = 0f;
+            IsMapCompleted = false;
 
             for (int gz = 0; gz < vertsPerSideGlobal; gz++)
             {
@@ -155,20 +184,19 @@ namespace CleanSnow.Snow
                 for (int gx = 0; gx < vertsPerSideGlobal; gx++)
                 {
                     float wx = gridOriginWorld.x + gx * vertexSpacing;
-                    int zoneIdx = zoneMgr != null ? zoneMgr.GetZoneIndexAtWorldPos(wx, wz) : 0;
-                    float h = ComputeInitialHeightAtWorld(wx, wz, zoneIdx, zoneMgr);
+                    float h = ComputeInitialHeightAtWorld(wx, wz);
 
                     int idx = GridIndex(gx, gz);
-                    vertexZoneIndices[idx] = zoneIdx;
                     initialHeights[idx] = h;
                     currentHeights[idx] = h;
 
+                    if (h > MaxInitialSnowHeight)
+                        MaxInitialSnowHeight = h;
+
                     if (h > clearedHeightThreshold)
                     {
-                        float snowVol = h * cellArea * snowUnitsPerCubicMeter;
-                        TotalInitialSnow += snowVol;
+                        TotalInitialSnow += h * cellArea * snowUnitsPerCubicMeter;
                         ActiveSnowVertexCount++;
-                        zoneMgr?.RegisterZoneInitialSnow(zoneIdx, snowVol);
                     }
                 }
             }
@@ -195,7 +223,7 @@ namespace CleanSnow.Snow
             NotifyProgressIfChanged(force: true);
         }
 
-        private float ComputeInitialHeightAtWorld(float wx, float wz, int zoneIdx, ZoneManager zoneMgr)
+        private float ComputeInitialHeightAtWorld(float wx, float wz)
         {
             float zoneMask = 1.0f;
 
@@ -248,15 +276,40 @@ namespace CleanSnow.Snow
             if (zoneMask <= 0.001f)
                 return 0f;
 
-            float targetH = zoneMgr != null ? zoneMgr.GetZoneTargetHeight(zoneIdx) : 0.4f;
-            float minH = targetH * 0.84f;
-            float maxH = targetH * 1.18f;
+            // Gentle snow near warehouse & ParkedCar (0..24m), deeper drifts farther out (24..65m).
+            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 65f, distFromBase));
+            float minH = Mathf.Lerp(innerHeightMin, outerBaseHeightMin, radialT);
+            float maxH = Mathf.Lerp(innerHeightMax, outerBaseHeightMax, radialT);
 
             float n1 = Mathf.PerlinNoise((wx + noiseOffset.x) * primaryNoiseScale, (wz + noiseOffset.y) * primaryNoiseScale);
             float n2 = Mathf.PerlinNoise((wx - noiseOffset.y) * detailNoiseScale, (wz + noiseOffset.x) * detailNoiseScale);
             float n = Mathf.Clamp01(n1 * 0.72f + n2 * 0.28f);
 
-            float height = Mathf.Lerp(minH, maxH, n) * zoneMask;
+            float baseHeight = Mathf.Lerp(minH, maxH, n);
+
+            // Additive Gaussian snow mountains (3.5m - 6.5m) sculpted on the open mesh.
+            float mountainContrib = 0f;
+            if (mountainPeaks != null)
+            {
+                for (int i = 0; i < mountainPeaks.Length; i++)
+                {
+                    SnowMountainPeak peak = mountainPeaks[i];
+                    if (peak.peakHeight <= 0.01f || peak.radius <= 0.1f)
+                        continue;
+
+                    float mdx = wx - peak.centerXZ.x;
+                    float mdz = wz - peak.centerXZ.y;
+                    float distSq = mdx * mdx + mdz * mdz;
+                    float sigma = peak.radius * 0.46f;
+                    float gauss = Mathf.Exp(-distSq / (2f * sigma * sigma));
+                    mountainContrib += peak.peakHeight * gauss * Mathf.Lerp(0.86f, 1.12f, n);
+                }
+            }
+
+            // Keep mountain base clear of immediate porch so front yard stays playable at 0.4m - 0.7m.
+            float porchClear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 24f, distFromBase));
+            float height = (baseHeight + mountainContrib * porchClear) * zoneMask;
+            height = Mathf.Min(height, 6.6f);
             return height < 0.05f ? 0f : height;
         }
 
@@ -298,12 +351,13 @@ namespace CleanSnow.Snow
                 GetVisualYAtGrid(gx, gz - 1) +
                 GetVisualYAtGrid(gx, gz + 1));
 
-            float concavity = Mathf.Clamp01((nAvg - h) * 3.0f);
-            float carvedExpose = Mathf.Clamp01((initH - h) / initH) * 0.45f;
-            float baseDepthTint = Mathf.Clamp01(1f - h / 0.85f) * 0.25f;
-            float deepZoneShade = initH >= 0.65f ? (1f - Mathf.Clamp01(h / initH)) * 0.28f : 0f;
+            // Emphasize slope relief & carved walls in ice-blue so 3.5m - 6.5m mountains read clearly.
+            float concavity = Mathf.Clamp01((nAvg - h) * 2.4f);
+            float carvedExpose = Mathf.Clamp01((initH - h) / initH) * 0.55f;
+            float baseDepthTint = Mathf.Clamp01(1f - h / 1.15f) * 0.26f;
+            float mountainSlopeTint = initH >= 1.5f ? Mathf.Clamp01(1f - Mathf.Abs(h - initH * 0.5f) / initH) * 0.22f : 0f;
 
-            float tint = Mathf.Clamp01(baseDepthTint + carvedExpose + concavity * 0.55f + deepZoneShade);
+            float tint = Mathf.Clamp01(baseDepthTint + carvedExpose + concavity * 0.60f + mountainSlopeTint);
             return Color.Lerp(snowCrestColor, snowIceTintColor, tint).linear;
         }
 
@@ -336,12 +390,160 @@ namespace CleanSnow.Snow
             return Mathf.Lerp(h0, h1, tz);
         }
 
+        /// <summary>
+        /// World Y a character's feet rest on: snow behaves like packed sand, characters sink `sinkDepth`
+        /// into it and stand on the remainder (so tall snow hills/mountains are solid and walkable).
+        /// </summary>
+        public float GetSupportYAtWorldPos(Vector3 worldPos, float sinkDepth)
+        {
+            float h = GetSnowHeightAtWorldPos(worldPos);
+            return gridOriginWorld.y + Mathf.Max(0f, h - Mathf.Max(0f, sinkDepth));
+        }
+
+        /// <summary>
+        /// Call right after CharacterController.Move(). The snow mesh has no MeshCollider (for 60 FPS deformation),
+        /// so this resolves the character against the heightfield: lifts it onto the snow surface, snaps it down
+        /// while walking downhill, and blocks walking straight into steep carved snow walls.
+        /// Returns true when the character is standing on snow (treat as grounded).
+        /// </summary>
+        public bool ResolveCharacterOnSnow(
+            CharacterController cc,
+            Vector3 previousPosition,
+            bool wasGroundedOnSnow,
+            float sinkDepth,
+            float maxClimbSlope,
+            float maxStepUp,
+            float snapDownDistance,
+            ref float steepBlockedTimer)
+        {
+            if (cc == null || !cc.enabled || currentHeights == null)
+                return false;
+
+            Transform t = cc.transform;
+            float scaleY = Mathf.Abs(t.lossyScale.y);
+            float footOffset = (cc.center.y - cc.height * 0.5f) * scaleY;
+
+            Vector3 pos = t.position;
+            Vector3 horizDelta = new Vector3(pos.x - previousPosition.x, 0f, pos.z - previousPosition.z);
+            float run = horizDelta.magnitude;
+            float supportOld = GetSupportYAtWorldPos(previousPosition, sinkDepth);
+
+            // 1) Block walking straight into steep snow walls (carved cliffs), with sliding along the wall.
+            if (run > 0.0005f)
+            {
+                if (IsSteepSnowWall(previousPosition, horizDelta, supportOld, sinkDepth, maxClimbSlope, maxStepUp))
+                {
+                    steepBlockedTimer += Time.deltaTime;
+
+                    // Anti-trap: after pushing for a while the player scrambles up instead of being stuck in a pit.
+                    if (steepBlockedTimer < 0.9f)
+                    {
+                        Vector3 slideX = new Vector3(horizDelta.x, 0f, 0f);
+                        Vector3 slideZ = new Vector3(0f, 0f, horizDelta.z);
+                        Vector3 allowed = Vector3.zero;
+                        if (slideX.sqrMagnitude > 1e-8f && !IsSteepSnowWall(previousPosition, slideX, supportOld, sinkDepth, maxClimbSlope, maxStepUp))
+                            allowed = slideX;
+                        else if (slideZ.sqrMagnitude > 1e-8f && !IsSteepSnowWall(previousPosition, slideZ, supportOld, sinkDepth, maxClimbSlope, maxStepUp))
+                            allowed = slideZ;
+
+                        cc.Move(allowed - horizDelta);
+                        pos = t.position;
+                    }
+                }
+                else
+                {
+                    steepBlockedTimer = 0f;
+                }
+            }
+
+            // 2) Keep feet on top of the snow surface.
+            float feetY = pos.y + footOffset;
+            float supportNew = GetSupportYAtWorldPos(pos, sinkDepth);
+            bool hasSnowSupport = supportNew > gridOriginWorld.y + 0.005f;
+
+            if (feetY < supportNew - 0.0005f)
+            {
+                float gap = supportNew - feetY;
+                // Gentle slopes snap instantly; tall scrambles rise smoothly instead of teleporting.
+                float maxLift = Mathf.Max(0.45f, 9f * Time.deltaTime);
+                cc.Move(Vector3.up * Mathf.Min(gap, maxLift));
+                return true;
+            }
+
+            float above = feetY - supportNew;
+            if (hasSnowSupport && wasGroundedOnSnow && above <= snapDownDistance)
+            {
+                if (above > 0.0005f)
+                    cc.Move(Vector3.down * above);
+                return true;
+            }
+
+            return hasSnowSupport && above <= 0.06f;
+        }
+
+        private bool IsSteepSnowWall(Vector3 fromPos, Vector3 horizDelta, float supportFrom, float sinkDepth, float maxClimbSlope, float maxStepUp)
+        {
+            float run = horizDelta.magnitude;
+            if (run <= 1e-5f)
+                return false;
+
+            Vector3 dir = horizDelta / run;
+            float probeDist = Mathf.Max(run, vertexSpacing * 1.1f);
+            float supportProbe = GetSupportYAtWorldPos(fromPos + dir * probeDist, sinkDepth);
+            float rise = supportProbe - supportFrom;
+            return rise > maxStepUp && rise / probeDist > maxClimbSlope;
+        }
+
+        /// <summary>
+        /// Marches a ray through the heightfield snow mesh to hit elevated mountain walls & slopes accurately.
+        /// </summary>
+        public bool RaycastSnowSurface(Ray ray, float maxDistance, out Vector3 hitPoint)
+        {
+            hitPoint = Vector3.zero;
+            if (currentHeights == null || maxDistance <= 0.1f)
+                return false;
+
+            const float step = 0.20f;
+            float prevT = 0.25f;
+
+            for (float t = 0.30f; t <= maxDistance + 0.001f; t += step)
+            {
+                float sampleT = Mathf.Min(t, maxDistance);
+                Vector3 p = ray.origin + ray.direction * sampleT;
+                float snowH = GetSnowHeightAtWorldPos(p);
+
+                if (snowH > clearedHeightThreshold && p.y <= snowH + 0.08f)
+                {
+                    float lo = prevT;
+                    float hi = sampleT;
+                    for (int iter = 0; iter < 4; iter++)
+                    {
+                        float mid = 0.5f * (lo + hi);
+                        Vector3 pm = ray.origin + ray.direction * mid;
+                        float hm = GetSnowHeightAtWorldPos(pm);
+                        if (hm > clearedHeightThreshold && pm.y <= hm + 0.04f)
+                            hi = mid;
+                        else
+                            lo = mid;
+                    }
+
+                    Vector3 refined = ray.origin + ray.direction * hi;
+                    float refinedH = GetSnowHeightAtWorldPos(refined);
+                    hitPoint = new Vector3(refined.x, Mathf.Max(0f, refinedH), refined.z);
+                    return true;
+                }
+
+                prevT = sampleT;
+            }
+
+            return false;
+        }
+
         public bool HasSnowInRadius(Vector3 worldCenter, float radius)
         {
             if (currentHeights == null || radius <= 0f)
                 return false;
 
-            ZoneManager zoneMgr = ZoneManager.Instance;
             GetGridBounds(worldCenter, radius, out int minGx, out int maxGx, out int minGz, out int maxGz);
             float rSq = radius * radius;
 
@@ -351,11 +553,7 @@ namespace CleanSnow.Snow
                 float dz = wz - worldCenter.z;
                 for (int gx = minGx; gx <= maxGx; gx++)
                 {
-                    int idx = GridIndex(gx, gz);
-                    if (currentHeights[idx] <= clearedHeightThreshold)
-                        continue;
-
-                    if (zoneMgr != null && !zoneMgr.IsZoneUnlocked(vertexZoneIndices[idx]))
+                    if (currentHeights[GridIndex(gx, gz)] <= clearedHeightThreshold)
                         continue;
 
                     float wx = gridOriginWorld.x + gx * vertexSpacing;
@@ -373,7 +571,6 @@ namespace CleanSnow.Snow
             if (currentHeights == null || clearer == null || clearer.ClearingRadius <= 0f)
                 return false;
 
-            ZoneManager zoneMgr = ZoneManager.Instance;
             float queryRadius = clearer.UseConeClearing ? clearer.ClearingRadius * 1.35f : clearer.ClearingRadius;
             GetGridBounds(clearer.ClearingOrigin, queryRadius, out int minGx, out int maxGx, out int minGz, out int maxGz);
 
@@ -382,11 +579,7 @@ namespace CleanSnow.Snow
                 float wz = gridOriginWorld.z + gz * vertexSpacing;
                 for (int gx = minGx; gx <= maxGx; gx++)
                 {
-                    int idx = GridIndex(gx, gz);
-                    if (currentHeights[idx] <= clearedHeightThreshold)
-                        continue;
-
-                    if (zoneMgr != null && !zoneMgr.IsZoneUnlocked(vertexZoneIndices[idx]))
+                    if (currentHeights[GridIndex(gx, gz)] <= clearedHeightThreshold)
                         continue;
 
                     float wx = gridOriginWorld.x + gx * vertexSpacing;
@@ -425,11 +618,8 @@ namespace CleanSnow.Snow
             brokenLayerTier = 0;
             weightedSnowCollected = 0f;
 
-            if (currentHeights == null || clearer == null || !clearer.CanClearSnow || maxAllowedAmount <= 0f || deltaTime <= 0f)
+            if (IsMapCompleted || currentHeights == null || clearer == null || !clearer.CanClearSnow || maxAllowedAmount <= 0f || deltaTime <= 0f)
                 return 0f;
-
-            ZoneManager zoneMgr = ZoneManager.Instance;
-            Array.Clear(zoneRemovedScratch, 0, zoneRemovedScratch.Length);
 
             Vector3 origin = clearer.ClearingOrigin;
             float queryRadius = clearer.UseConeClearing ? clearer.ClearingRadius * 1.35f : clearer.ClearingRadius;
@@ -456,15 +646,15 @@ namespace CleanSnow.Snow
                     if (curH <= clearedHeightThreshold)
                         continue;
 
-                    int zoneIdx = vertexZoneIndices[idx];
-                    if (zoneMgr != null && !zoneMgr.IsZoneUnlocked(zoneIdx))
-                        continue;
-
                     float wx = gridOriginWorld.x + gx * vertexSpacing;
                     if (!IsPointInsideClearerShape(wx, wz, clearer, out float shapeWeight))
                         continue;
 
-                    float desiredDh = baseDepthCarve * shapeWeight;
+                    // Taller mountain snow carves faster vertically and awards richer weighted Coin yield.
+                    float heightDigBoost = 1.0f + Mathf.Clamp01((curH - 0.8f) / 3.5f) * 1.45f;
+                    float heightValueMult = 1.0f + Mathf.Clamp01((curH - 0.65f) / 4.2f) * 2.5f;
+
+                    float desiredDh = baseDepthCarve * shapeWeight * heightDigBoost;
                     float maxPossibleDh = (maxAllowedAmount - totalCollected) / snowFactor;
                     float actualDh = Mathf.Min(curH, Mathf.Min(desiredDh, maxPossibleDh));
                     if (actualDh <= 0.0001f)
@@ -480,9 +670,9 @@ namespace CleanSnow.Snow
                         currentHeights[idx] = 0f;
                         ActiveSnowVertexCount = Mathf.Max(0, ActiveSnowVertexCount - 1);
 
-                        if (initH >= 0.65f)
+                        if (initH >= 1.2f)
                             brokenLayerTier = Mathf.Max(brokenLayerTier, 3);
-                        else if (initH >= 0.30f)
+                        else if (initH >= 0.45f)
                             brokenLayerTier = Mathf.Max(brokenLayerTier, 2);
                     }
                     else
@@ -490,18 +680,13 @@ namespace CleanSnow.Snow
                         deltaSnowUnits = actualDh * snowFactor;
                         currentHeights[idx] = newH;
 
-                        if (initH >= 0.65f && curH > 0.58f && newH <= 0.58f)
+                        if (initH >= 1.2f && curH > 0.8f && newH <= 0.8f)
                             brokenLayerTier = Mathf.Max(brokenLayerTier, 3);
                     }
 
-                    float zoneMult = zoneMgr != null ? zoneMgr.GetZoneCoinMultiplier(zoneIdx) : 1.0f;
                     totalCollected += deltaSnowUnits;
-                    weightedSnowCollected += deltaSnowUnits * zoneMult;
+                    weightedSnowCollected += deltaSnowUnits * heightValueMult;
                     RemainingSnow = Mathf.Max(0f, RemainingSnow - deltaSnowUnits);
-
-                    if (zoneIdx >= 0 && zoneIdx < zoneRemovedScratch.Length)
-                        zoneRemovedScratch[zoneIdx] += deltaSnowUnits;
-
                     anyModified = true;
 
                     if (curH > bestHitH)
@@ -519,72 +704,99 @@ namespace CleanSnow.Snow
                 FlushDirtyChunks();
                 lastHitWorldPos = bestHitXZ;
 
-                if (zoneMgr != null)
+                if (!IsMapCompleted && ClearedPercent >= autoCompleteThresholdPercent)
                 {
-                    int zoneCount = Mathf.Min(zoneMgr.ZoneCount, zoneRemovedScratch.Length);
-                    for (int z = 0; z < zoneCount; z++)
-                    {
-                        if (zoneRemovedScratch[z] > 0f)
-                            zoneMgr.NotifyZoneSnowRemoved(z, zoneRemovedScratch[z]);
-                    }
+                    CompleteWholeMap100Percent();
                 }
-
-                NotifyProgressIfChanged(force: false);
+                else
+                {
+                    NotifyProgressIfChanged(force: false);
+                }
             }
 
             return totalCollected;
         }
 
         /// <summary>
-        /// Immediately clears all leftover snow vertices inside a zone (triggered at 98.5% -> 100% auto-complete).
+        /// Auto-clears the remaining &lt;=1.5% snow fragments across the whole map and fires OnMapCleared100Percent.
         /// </summary>
-        public void ForceClearZone(int zoneIndex)
+        public void ForceClearAllRemainingSnow()
         {
-            if (currentHeights == null || vertexZoneIndices == null)
+            if (IsMapCompleted)
                 return;
 
+            CompleteWholeMap100Percent();
+        }
+
+        /// <summary>
+        /// Helper for gameplay & Play Mode verification: removes an explicit percentage of remaining snow
+        /// and triggers the 98.5% -> 100% auto-complete path naturally.
+        /// </summary>
+        public void ClearFractionForTest(float targetClearedRatio)
+        {
+            if (currentHeights == null || IsMapCompleted)
+                return;
+
+            int cutZ = Mathf.Clamp(Mathf.RoundToInt(vertsPerSideGlobal * Mathf.Clamp01(targetClearedRatio)), 0, vertsPerSideGlobal - 1);
             float cellArea = vertexSpacing * vertexSpacing;
             float snowFactor = cellArea * snowUnitsPerCubicMeter;
-            bool anyModified = false;
 
-            for (int gz = 0; gz < vertsPerSideGlobal; gz++)
+            for (int gz = 0; gz < cutZ; gz++)
             {
                 for (int gx = 0; gx < vertsPerSideGlobal; gx++)
                 {
                     int idx = GridIndex(gx, gz);
-                    if (vertexZoneIndices[idx] != zoneIndex)
-                        continue;
-
                     float curH = currentHeights[idx];
                     if (curH <= 0f)
                         continue;
 
                     if (curH > clearedHeightThreshold)
                     {
-                        float leftover = curH * snowFactor;
-                        RemainingSnow = Mathf.Max(0f, RemainingSnow - leftover);
+                        RemainingSnow = Mathf.Max(0f, RemainingSnow - curH * snowFactor);
                         ActiveSnowVertexCount = Mathf.Max(0, ActiveSnowVertexCount - 1);
                     }
 
                     currentHeights[idx] = 0f;
-                    anyModified = true;
                     MarkVertexAndNeighborsDirty(gx, gz);
                 }
             }
 
-            if (anyModified)
-                FlushDirtyChunks();
+            FlushDirtyChunks();
+
+            if (!IsMapCompleted && ClearedPercent >= autoCompleteThresholdPercent)
+                CompleteWholeMap100Percent();
+            else
+                NotifyProgressIfChanged(force: true);
+        }
+
+        private void CompleteWholeMap100Percent()
+        {
+            IsMapCompleted = true;
+            RemainingSnow = 0f;
+            ActiveSnowVertexCount = 0;
+
+            if (currentHeights != null)
+            {
+                for (int i = 0; i < currentHeights.Length; i++)
+                    currentHeights[i] = 0f;
+            }
+
+            for (int cz = 0; cz < chunksPerSide; cz++)
+            {
+                for (int cx = 0; cx < chunksPerSide; cx++)
+                    chunks[cx, cz]?.RebuildFromGrid(this);
+            }
 
             NotifyProgressIfChanged(force: true);
+            OnMapCleared100Percent?.Invoke();
         }
 
         public bool TryFindNearestSnowCell(Vector3 fromPos, int agentSeed, out Vector3 targetPos)
         {
             targetPos = Vector3.zero;
-            if (currentHeights == null || activeChunks.Count == 0)
+            if (currentHeights == null || activeChunks.Count == 0 || IsMapCompleted)
                 return false;
 
-            ZoneManager zoneMgr = ZoneManager.Instance;
             float best1 = float.MaxValue;
             float best2 = float.MaxValue;
             float best3 = float.MaxValue;
@@ -612,11 +824,7 @@ namespace CleanSnow.Snow
                         float dz = wz - fromPos.z;
                         for (int gx = startGx; gx <= endGx; gx += 2)
                         {
-                            int idx = GridIndex(gx, gz);
-                            if (currentHeights[idx] <= clearedHeightThreshold)
-                                continue;
-
-                            if (zoneMgr != null && !zoneMgr.IsZoneUnlocked(vertexZoneIndices[idx]))
+                            if (currentHeights[GridIndex(gx, gz)] <= clearedHeightThreshold)
                                 continue;
 
                             float wx = gridOriginWorld.x + gx * vertexSpacing;
@@ -767,7 +975,7 @@ namespace CleanSnow.Snow
         {
             float pct = ClearedPercent;
             int tenths = Mathf.FloorToInt(pct * 10f);
-            if (force || tenths != lastReportedTenths || RemainingSnow <= 0.001f)
+            if (force || tenths != lastReportedTenths || RemainingSnow <= 0.001f || IsMapCompleted)
             {
                 lastReportedTenths = tenths;
                 OnSnowProgressChanged?.Invoke(pct);

@@ -296,7 +296,7 @@ namespace CleanSnow.Upgrades
             if (playerClearer != null)
             {
                 bool isCone = CurrentTool != null && CurrentTool.clearingShape == "Cone";
-                float reach = isCone ? 4.6f : 3.8f;
+                float reach = isCone ? 5.2f : 4.2f;
                 playerClearer.SetToolProfile(GetCurrentClearingRadius(), GetCurrentClearPower(), reach, isCone);
             }
 
