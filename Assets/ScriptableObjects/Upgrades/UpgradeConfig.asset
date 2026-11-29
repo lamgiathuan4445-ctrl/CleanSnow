@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2f7dfc6ed5da78b4686701d8795078ba, type: 3}
+  m_Name: UpgradeConfig
+  m_EditorClassIdentifier: 
+  baseBagCapacity: 22
+  baseMoveSpeed: 6.5
+  radiusSpec:
+    type: 0
+    displayNameVi: "Ph\u1EA1m vi x\xFAc"
+    unitSuffix: m
+    maxLevel: 8
+    baseCost: 20
+    costIncreasePerLevel: 18
+    bonusPerLevel: 0.35
+  capacitySpec:
+    type: 1
+    displayNameVi: "S\u1EE9c ch\u1EE9a t\xFAi"
+    unitSuffix: 
+    maxLevel: 8
+    baseCost: 15
+    costIncreasePerLevel: 16
+    bonusPerLevel: 15
+  speedSpec:
+    type: 2
+    displayNameVi: "T\u1ED1c \u0111\u1ED9 ch\u1EA1y"
+    unitSuffix: m/s
+    maxLevel: 8
+    baseCost: 20
+    costIncreasePerLevel: 16
+    bonusPerLevel: 0.75

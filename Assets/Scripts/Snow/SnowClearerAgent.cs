@@ -1,0 +1,240 @@
+using UnityEngine;
+using CleanSnow.Audio;
+using CleanSnow.Core;
+using CleanSnow.Player;
+
+namespace CleanSnow.Snow
+{
+    /// <summary>
+    /// Modular snow-clearing component supporting Crosshair Raycast (FPP Player) and Transform Offset (AI/Truck).
+    /// </summary>
+    public class SnowClearerAgent : MonoBehaviour, ISnowClearer
+    {
+        public enum ClearingOriginMode
+        {
+            CrosshairRaycast,
+            TransformOffset
+        }
+
+        [Header("Mode & Raycast")]
+        [SerializeField] private ClearingOriginMode originMode = ClearingOriginMode.CrosshairRaycast;
+        [SerializeField] private Camera raycastCamera;
+        [SerializeField] private float reachDistance = 3.8f;
+        [SerializeField] private LayerMask groundLayerMask = ~0;
+        [SerializeField] private Vector3 transformOffset = Vector3.zero;
+
+        [Header("Clearing Stats & Links")]
+        [SerializeField] private Transform collectTarget;
+        [SerializeField] private SnowContainer snowContainer;
+        [SerializeField] private ClearingRangeIndicator rangeIndicator;
+        [SerializeField] private float clearingRadius = 1.4f;
+        [SerializeField] private float clearingPower = 1.8f;
+        [SerializeField] private bool useConeClearing;
+        [SerializeField] private float coneHalfAngleDegrees = 45f;
+        [SerializeField] private float flyEffectInterval = 0.08f;
+        [SerializeField] private bool emitPlayerFeedback = true;
+        [SerializeField] private bool clearingEnabled = true;
+
+        private float flyEffectTimer;
+
+        public Vector3 ClearingOrigin { get; private set; }
+        public Vector3 ClearingForward
+        {
+            get
+            {
+                Vector3 f = raycastCamera != null && originMode == ClearingOriginMode.CrosshairRaycast
+                    ? raycastCamera.transform.forward
+                    : transform.forward;
+                f.y = 0f;
+                return f.sqrMagnitude > 0.0001f ? f.normalized : Vector3.forward;
+            }
+        }
+        public float ClearingRadius => clearingRadius;
+        public float ClearingPower => clearingPower;
+        public bool UseConeClearing => useConeClearing;
+        public float ConeHalfAngleDegrees => coneHalfAngleDegrees;
+        public Transform CollectTarget => collectTarget != null ? collectTarget : transform;
+
+        public bool IsAimingAtValidGround { get; private set; }
+        public bool IsAimingAtSnow { get; private set; }
+        public bool IsActivelyClearing { get; private set; }
+
+        public bool CanClearSnow =>
+            clearingEnabled &&
+            IsAimingAtValidGround &&
+            snowContainer != null &&
+            !snowContainer.IsFull &&
+            !IsPausedByGameState();
+
+        private bool IsPausedByGameState()
+        {
+            if (GameManager.Instance == null)
+                return false;
+
+            return originMode == ClearingOriginMode.CrosshairRaycast
+                ? GameManager.Instance.IsGameplayInputLocked
+                : GameManager.Instance.CurrentState != GameManager.GameState.Playing;
+        }
+
+        public void SetClearingEnabled(bool enabledState)
+        {
+            clearingEnabled = enabledState;
+            if (!clearingEnabled)
+                IsActivelyClearing = false;
+        }
+
+        public void SetEmitFeedback(bool emit)
+        {
+            emitPlayerFeedback = emit;
+        }
+
+        public void SetStats(float radius, float power)
+        {
+            clearingRadius = Mathf.Max(0.2f, radius);
+            clearingPower = Mathf.Max(0.1f, power);
+
+            if (rangeIndicator != null)
+                rangeIndicator.SetRadius(clearingRadius);
+        }
+
+        public void SetToolProfile(float radius, float power, float reach, bool isCone)
+        {
+            clearingRadius = Mathf.Max(0.2f, radius);
+            clearingPower = Mathf.Max(0.1f, power);
+            reachDistance = Mathf.Max(2.0f, reach);
+            useConeClearing = isCone;
+
+            if (rangeIndicator != null)
+                rangeIndicator.SetRadius(clearingRadius);
+        }
+
+        public void SetRangeIndicator(ClearingRangeIndicator indicator)
+        {
+            rangeIndicator = indicator;
+            if (rangeIndicator != null)
+                rangeIndicator.SetRadius(clearingRadius);
+        }
+
+        public void OnSnowCollected(float amount)
+        {
+            if (snowContainer != null && amount > 0f)
+                snowContainer.AddSnow(amount);
+        }
+
+        private void Start()
+        {
+            if (rangeIndicator != null)
+                rangeIndicator.SetRadius(clearingRadius);
+        }
+
+        private void Update()
+        {
+            if (!clearingEnabled || IsPausedByGameState())
+            {
+                IsAimingAtValidGround = false;
+                IsAimingAtSnow = false;
+                IsActivelyClearing = false;
+                if (rangeIndicator != null)
+                    rangeIndicator.SetVisible(false);
+                return;
+            }
+
+            if (!UpdateClearingOrigin())
+            {
+                IsAimingAtSnow = false;
+                IsActivelyClearing = false;
+                if (rangeIndicator != null)
+                    rangeIndicator.SetVisible(false);
+                return;
+            }
+
+            SnowGridManager grid = SnowGridManager.Instance;
+            if (grid == null)
+            {
+                IsAimingAtSnow = false;
+                IsActivelyClearing = false;
+                return;
+            }
+
+            IsAimingAtSnow = grid.HasSnowForClearer(this);
+
+            bool bagFull = snowContainer != null && snowContainer.IsFull;
+            if (rangeIndicator != null)
+            {
+                float surfaceY = grid.GetSnowHeightAtWorldPos(ClearingOrigin);
+                Vector3 indicatorPos = new Vector3(ClearingOrigin.x, surfaceY, ClearingOrigin.z);
+                rangeIndicator.UpdatePose(indicatorPos, true, bagFull, useConeClearing);
+            }
+
+            if (!CanClearSnow || !IsAimingAtSnow)
+            {
+                IsActivelyClearing = false;
+                return;
+            }
+
+            float cleared = grid.ClearSnowInRadius(this, snowContainer.RemainingSpace, Time.deltaTime, out Vector3 hitSnowPos, out int brokenLayerTier);
+            if (cleared > 0f)
+            {
+                OnSnowCollected(cleared);
+                IsActivelyClearing = true;
+
+                if (emitPlayerFeedback && AudioManager.Instance != null)
+                    AudioManager.Instance.PlaySnowScoop(brokenLayerTier >= 2, useConeClearing);
+
+                if (brokenLayerTier >= 2)
+                {
+                    if (SnowFlyEffectPool.Instance != null)
+                        SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, 10);
+
+                    if (emitPlayerFeedback && FeedbackManager.Instance != null)
+                        FeedbackManager.Instance.PlaySnowBreakFeedback(brokenLayerTier);
+                }
+
+                flyEffectTimer -= Time.deltaTime;
+                if (flyEffectTimer <= 0f)
+                {
+                    flyEffectTimer = flyEffectInterval;
+                    if (SnowFlyEffectPool.Instance != null)
+                    {
+                        SnowFlyEffectPool.Instance.SpawnFlyChunk(hitSnowPos + Vector3.up * 0.14f, CollectTarget);
+                        SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, useConeClearing ? 7 : 4);
+                    }
+                }
+            }
+            else
+            {
+                IsActivelyClearing = false;
+            }
+        }
+
+        private bool UpdateClearingOrigin()
+        {
+            if (originMode == ClearingOriginMode.TransformOffset)
+            {
+                ClearingOrigin = transform.TransformPoint(transformOffset);
+                IsAimingAtValidGround = true;
+                return true;
+            }
+
+            if (raycastCamera == null)
+                raycastCamera = Camera.main;
+
+            if (raycastCamera == null)
+            {
+                IsAimingAtValidGround = false;
+                return false;
+            }
+
+            Ray ray = raycastCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            if (Physics.Raycast(ray, out RaycastHit hit, reachDistance, groundLayerMask, QueryTriggerInteraction.Ignore))
+            {
+                ClearingOrigin = hit.point;
+                IsAimingAtValidGround = true;
+                return true;
+            }
+
+            IsAimingAtValidGround = false;
+            return false;
+        }
+    }
+}

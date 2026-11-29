@@ -1,0 +1,362 @@
+# Kế hoạch phát triển dự án CleanSnow (Unity 6 URP — First-Person FPP)
+
+Tài liệu thiết kế kiến trúc, cấu trúc thư mục, danh sách Script/Prefab và checklist triển khai theo 3 giai đoạn cho game 3D dọn tuyết Arcade Idle góc nhìn thứ nhất (**First-Person - FPP**) **CleanSnow**.
+
+---
+
+## 1. Kết quả kiểm tra dự án Unity 6 & Input System hiện tại
+
+| Hạng mục | Trạng thái hiện tại trong dự án | Ghi chú kỹ thuật khi triển khai |
+|---|---|---|
+| **Unity Editor** | `6000.0.85f2` (Unity 6) | Color Space: `Linear` (`m_ActiveColorSpace: 1`) |
+| **Render Pipeline** | Universal Render Pipeline (URP) `17.0.4` | Đã cấu hình sẵn `PC_RPAsset.asset`, `Mobile_RPAsset.asset` và `Global Volume` (`DefaultVolumeProfile.asset`). Mọi material placeholder sẽ dùng shader `Universal Render Pipeline/Lit` hoặc `Unlit` phù hợp. |
+| **Active Input Handling** | **`activeInputHandler: 1` (Chỉ bật New Input System)** | **Quan trọng:** Không dùng `UnityEngine.Input` cũ (sẽ gây lỗi runtime `InvalidOperationException`). Toàn bộ di chuyển và xoay chuột góc nhìn thứ nhất sẽ đọc qua `UnityEngine.InputSystem` (`com.unity.inputsystem: 1.20.0`). |
+| **Input Actions Asset** | `Assets/InputSystem_Actions.inputactions` (đã gán làm Project-wide Default Actions trong `EditorBuildSettings.asset`, `generateWrapperCode: 0`) | Đã có sẵn Action Map `Player` với **2 action trọng yếu cho FPP**: `Player/Move` (`Vector2`: WASD, phím mũi tên, Gamepad Left Stick) và `Player/Look` (`Vector2`: `<Pointer>/delta`, Gamepad Right Stick), cùng Action Map `UI`. Đọc trực tiếp qua `InputSystem.actions.FindAction(...)`. Lưu ý: `<Pointer>/delta` trả về độ lệch pixel theo từng frame nên không nhân `Time.deltaTime` cho chuột (chỉ nhân `Time.deltaTime` nếu dùng Gamepad). |
+| **UI & EventSystem** | `com.unity.ugui: 2.0.0` (gồm uGUI + TextMeshPro), chưa import `Assets/TextMesh Pro/` | Dùng **uGUI (`Canvas`)** theo đúng yêu cầu. `EventSystem` **bắt buộc dùng `InputSystemUIInputModule`** (không dùng `StandaloneInputModule`). Vì font mặc định `LiberationSans SDF` của TMP thiếu dấu tiếng Việt (`ă, â, đ, ê, ô, ơ, ư...`), ở Giai đoạn 1 sẽ cấu hình **TMP Dynamic OS Font Asset** (dùng font hệ thống `Segoe UI` / `Arial` qua `AtlasPopulationMode.DynamicOS`) làm font/fallback để hiển thị tiếng Việt sắc nét không bị lỗi ô vuông `□`. |
+| **AI Navigation** | `com.unity.ai.navigation: 2.0.15` (đã cài sẵn) | Rất thuận lợi cho Giai đoạn 3 (`NavMeshSurface` + `NavMeshAgent` cho Robot tự động xúc tuyết). |
+| **Cấu trúc `Assets/` hiện có** | `Scenes/SampleScene.unity`, `Settings/`, `TutorialInfo/`, `InputSystem_Actions.inputactions`, `Readme.asset` | `EditorBuildSettings.asset` hiện chỉ có `SampleScene.unity`. Ở Giai đoạn 1 sẽ tạo mới `Assets/Scenes/MainGame.unity` và thêm vào Build Settings (ưu tiên index `0`). |
+| **Tags & Layers** | Chưa có custom Tag/Layer trong `TagManager.asset` | Ở Giai đoạn 1 sẽ dùng Layer riêng (ví dụ `Ground` cho mặt sân) để Raycast tâm ngắm FPP chiếu xuống mặt tuyết/mặt sân chính xác và không bị vật cản khác làm lệch. |
+
+---
+
+## 2. Kiến trúc cốt lõi & Quy ước thiết kế (First-Person FPP)
+
+### 2.1. Điều khiển Góc nhìn thứ nhất (FPP) & Cơ chế khóa chuột
+- **Camera FPP gắn trực tiếp trên Player:** Bỏ hoàn toàn `CameraFollow.cs`. `Main Camera` là GameObject con của `Player` (đặt ở độ cao tầm mắt `y ≈ 1.6m`).
+  - Xoay chuột trái/phải (Yaw — trục Y) xoay trực tiếp `Player` transform.
+  - Xoay chuột lên/xuống (Pitch — trục X) xoay cục bộ `Main Camera` và kẹp góc `[-80°, +80°]` để tránh lật camera.
+- **Di chuyển chuẩn FPP:** `PlayerController` đọc `Player/Move` (WASD / mũi tên) và di chuyển tiến/lùi/sang ngang (`transform.forward` & `transform.right` trên mặt phẳng XZ) bằng `CharacterController`, **không** tự xoay thân theo hướng chạy.
+- **Khóa/Mở khóa chuột tự động (Cursor Management):**
+  - Khi đang chơi (`Playing`, không mở panel UI): khóa chuột vào giữa màn hình (`CursorLockMode.Locked`, `Cursor.visible = false`).
+  - Khi mở `UpgradePanelUI` (bước vào `UpgradePad` hoặc bấm phím mở nhanh `Tab` / `B`) hoặc khi hiện `VictoryPanelUI`: tự động mở khóa chuột (`CursorLockMode.None`, `Cursor.visible = true`), đồng thời tạm dừng xoay camera và xúc tuyết để người chơi bấm nút UI thoải mái.
+  - Khi đóng `UpgradePanelUI` (bấm nút Đóng, bước ra khỏi `UpgradePad`, hoặc nhấn `ESC`) hoặc bấm `Chơi lại`: tự động khóa chuột trở lại (`CursorLockMode.Locked`).
+
+### 2.2. Tối giản Model Player & Quy ước tách `Visuals` (Sẵn sàng thay Model Blender `.fbx`/`.glb`)
+- **Tối giản hoàn toàn `Player`:** Không dựng thân, đầu, mũ, tay hay ba lô. `Player.prefab` chỉ gồm `CharacterController` (va chạm) + `Main Camera` + `ToolHolder` (góc dưới bên phải camera) + `CollectPoint` (phía dưới camera).
+- **Dụng cụ lơ lửng trong `ToolHolder/Visuals`:**
+  - Khi dùng `Tay không` (`BareHands`): hiển thị model găng tay len mùa đông [WinterMitten.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/WinterMitten.fbx) gọn gàng ở góc dưới bên phải màn hình.
+  - Khi mua `Xẻng` (`SnowShovel`): hiển thị model Xẻng cán gỗ tay cầm chữ D & lưỡi cong [SnowShovel.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/SnowShovel.fbx) lơ lửng trong `ToolHolder/Visuals` và lắc/vung nhẹ theo nhịp khi đang xúc tuyết.
+- **Quy ước tách `Visuals` cho mọi vật thể 3D:** Toàn bộ thực thể (`ToolHolder`, `MeltingStation`, `UpgradePad`, `ParkedCar`, `HiddenCarKey`, và GĐ3 `SnowRobot`, `SnowPlowTruck`) đều tách riêng node con `Visuals` (không gắn Collider lên các khối primitive/FBX con) để dễ dàng thay thế bằng model Low-Poly từ Blender (`.fbx`/`.glb`) mà không ảnh hưởng logic hay va chạm. Riêng bề mặt tuyết sử dụng hệ thống **Lưới Tuyết Biến Dạng Chia Mảnh (`SnowChunk`)** liền mạch thay cho các khối `SnowCell` rời.
+- **Bảng màu URP & Ánh sáng mùa đông (sáng sủa, trong trẻo — không dùng `Default-Material`):**
+  - **Mặt sân (Ground):** Xám xanh đá lát / nhựa đường mát nhẹ (`#4B5563`) kích thước **`64m × 64m`** + viền tường trắng ấm bao quanh.
+  - **Tuyết (`SnowChunk` — Shader `CleanSnow/URP Snow VertexColor`):** Trắng tinh khiết (`#FFFFFF`) ở các đỉnh cồn tuyết, Smoothness thấp (`~0.20`), kết hợp **Vertex Color** pha xanh băng cực nhạt (`#DCEEFF`) ở phần đáy tuyết dày, lòng rãnh khoét và vùng lõm để tạo chiều sâu tự nhiên.
+  - **Ánh sáng & Bầu trời mùa đông:** Directional Light trắng ấm nhẹ (`#FFF7EB`, intensity `1.35`) tạo bóng đổ xanh lam nhạt dịu mắt trên nền trời mùa đông trong trẻo (`Mat_WinterSky`).
+  - **Dụng cụ (`ToolHolder/Visuals`):** Khối găng tối giản xanh đậm (`#2563EB`) hoặc ẩn khi Tay không; Xẻng cán gỗ ấm (`#92400E`) + lưỡi bạc sáng (`#CBD5E1`).
+  - **Vòng tròn phạm vi xúc (`ClearingRangeIndicator`):** Xanh băng bán trong suốt (`#38BDF8`) nổi bật trên nền tuyết trắng.
+  - **Trạm đổ tuyết (`MeltingStation`):** Bệ kim loại tối + lõi phát sáng cam ấm áp (`#FF7A1A`, Emission bật nhẹ).
+  - **Khu vực Nâng cấp (`UpgradePad`):** Bệ phát sáng xanh ngọc (`#10B981`).
+  - **Xe hơi đang đỗ (`ParkedCar`):** Đỏ san hô nổi bật (`#DC2626`) có kính xanh nhạt và bánh đen.
+  - **Chìa khóa xe (`HiddenCarKey`):** Vàng kim loại phát sáng (`#FACC15`) tự xoay nhẹ khi lộ diện.
+
+### 2.3. Kiến trúc Dọn tuyết dạng Module (`ISnowClearer`) & Xúc theo Tâm ngắm (Crosshair Raycast)
+Thiết kế giao diện chung `ISnowClearer` ngay từ Giai đoạn 1 để vừa hỗ trợ **tâm ngắm Raycast FPP cho Player**, vừa hỗ trợ **dọn quanh thân/mũi xe cho Robot & Xe ủi ở Giai đoạn 3**:
+- **`ISnowClearer`**: Interface chuẩn cho mọi chủ thể dọn tuyết (`ClearingOrigin`, `ClearingRadius`, `ClearingPower`, `CanClearSnow`, `CollectTarget`, `OnSnowCollected(float amount)`).
+- **`SnowClearerAgent`**: Component tái sử dụng triển khai `ISnowClearer`, kết nối `SnowContainer` và gọi truy vấn lưới `O(k)` trên `SnowGridManager`. Hỗ trợ 2 chế độ xác định `ClearingOrigin`:
+  - **Chế độ `CrosshairRaycast` (Player FPP — GĐ1 & GĐ2):** Bắn Raycast từ chính giữa `Main Camera` (tâm ngắm Crosshair) xuống mặt sân (`Ground` layer cố định ở `Y = 0` — **không** gắn `MeshCollider` lên `SnowChunk` để tránh lag) trong tầm với **`3.5m – 4.0m`** (mặc định `3.8m`, nâng lên `4.6m` khi dùng Máy thổi tuyết). Khi Raycast trúng trong tầm với:
+    1. Đặt `ClearingOrigin = hitPoint` (cập nhật độ cao hiển thị vòng tròn `ClearingRangeIndicator` theo mặt tuyết `GetSnowHeightAtWorldPos` ngay tại tâm ngắm).
+    2. Khoét hạ thấp tọa độ `Y` của các đỉnh `SnowChunk` trong bán kính `ClearingRadius` theo đường cong falloff mượt (`pow(1 - t^2, 1.35)`). Đỉnh nào có độ cao `<= 0.01m` sẽ được đẩy xuống **`Y = -0.08m`** (chìm dưới mặt sân) để lộ mặt đường sắc nét, triệt tiêu hoàn toàn Z-fighting; đồng thời chỉ rebuild đúng `1–2` mảnh `SnowChunk` (và viền lân cận) vừa chạm tới để giữ mượt 60 FPS.
+    3. Tuyết bị xúc phát hạt particle nhẹ và bay vòng cung về **`CollectPoint` đặt phía dưới `Main Camera`** (hút về phía người chơi).
+    4. Nếu nhìn lên trời hoặc ngoài tầm với, tự động ẩn vòng tròn `ClearingRangeIndicator` và ngừng xúc.
+  - **Chế độ `TransformOffset` (GĐ3):** Dành cho `SnowRobotAI` và `SnowPlowTruck` dùng chung `SnowClearerAgent` + `SnowContainer` để dọn tuyết quanh thân/lưỡi ủi và tự động tương thích với `MeltingStation`.
+
+### 2.4. Thông số cân bằng cho Map 64m × 64m (Cập nhật bản nâng cấp)
+- **Điều khiển FPP:** Tầm với Raycast `3.8m` (Máy thổi tuyết `4.6m`), độ nhạy chuột `0.15`, góc ngẩng/cúi camera `[-80°, +80°]`.
+- **Bản đồ `64m × 64m` & Lưới tuyết chia mảnh (`8 × 8` `SnowChunk`):**
+  - Mỗi mảnh rộng `8m × 8m`, độ phân giải `20 × 20` ô (`0.40m` giữa các đỉnh, toàn map `161 × 161` đỉnh), tạo hình gợn sóng cồn tuyết tự nhiên bằng `Mathf.PerlinNoise`.
+  - **3 vòng phân vùng chiều sâu từ tâm Base `(0, 0, 0)`:**
+    - **Khu trung tâm (Base, `R ≤ 7.4m`):** Khoảng sân sạch quanh `Player` (`(0,0,-3.5)`), `ParkedCar`, `MeltingStation` và `UpgradePad`.
+    - **Vòng giữa (`7.4m – 19.5m`):** Tuyết dày vừa (`0.38m – 0.65m`), thích hợp dọn kiếm Xu nâng cấp.
+    - **Vòng ngoài (`19.5m – 32m`):** Tuyết dày cao (`0.82m – 1.20m`), hệ số quy đổi tuyết cao hơn (`×1.35`).
+- **Quy đổi tuyết → tiền:** `1` đơn vị tuyết = `2 Coins` (lò xả tốc độ `30` đơn vị/giây ở `MeltingStation`).
+- **Công cụ khởi đầu (`BareHands` — Tay không):** Bán kính `1.4m`, tốc độ xúc `1.8`, sức chứa túi `22`, tốc độ chạy `6.5 m/s`.
+- **Mở khóa Xẻng (`SnowShovel`):** Giá `40 Coins` → bán kính `2.3m`, tốc độ `4.2`, hiện model Xẻng lơ lửng trong `ToolHolder/Visuals`.
+- **Nâng cấp chỉ số (tối đa 8 cấp cho cả 3 nhánh trong `UpgradeConfig.asset`):**
+  - **Phạm vi xúc (`ClearingRadius`):** `maxLevel = 8`, `+0.35m` / cấp (giá từ `20 Coins`, `+18` / cấp).
+  - **Sức chứa túi (`BagCapacity`):** `maxLevel = 8`, `+15` tuyết / cấp (giá từ `15 Coins`, `+16` / cấp).
+  - **Tốc độ di chuyển (`MoveSpeed`):** `maxLevel = 8`, `+0.75 m/s` / cấp (giá từ `20 Coins`, `+16` / cấp).
+- **Chìa khóa xe ẩn:** Đặt ngẫu nhiên ở vòng ngoài cách điểm spawn ít nhất `25.5m` (độ dày tuyết `>= 0.75m`). `HiddenCarKey` kiểm tra độ cao tuyết tại vị trí `(X, Z)`; khi `< 0.05m` sẽ tự trồi lên và cho nhặt.
+
+---
+
+## 3. Cấu trúc thư mục `Assets/` dự kiến
+
+```text
+Assets/
+├── InputSystem_Actions.inputactions        # (Đã có sẵn - dùng Player/Move, Player/Look & UI)
+├── Scenes/
+│   ├── SampleScene.unity                   # (Gốc của template, giữ nguyên tham khảo)
+│   ├── MainGame.unity                      # [GĐ1] Scene gameplay chính FPP của CleanSnow
+│   └── MainGame_NavMesh.asset              # [GĐ3] Dữ liệu NavMesh đã bake cho Robot AI
+├── Scripts/
+│   ├── Core/                               # [GĐ1] Game loop, khóa chuột, các trạm/vật thể thế giới
+│   │   ├── GameManager.cs
+│   │   ├── MeltingStation.cs
+│   │   ├── UpgradePad.cs
+│   │   ├── ParkedCar.cs
+│   │   ├── HiddenCarKey.cs
+│   │   └── FeedbackManager.cs              # [GĐ2] Rung camera FPP, hiệu ứng cảm giác chơi
+│   ├── Player/                             # [GĐ1] Điều khiển FPP, dụng cụ lơ lửng & vòng tròn tâm ngắm
+│   │   ├── PlayerController.cs
+│   │   ├── PlayerToolVisual.cs
+│   │   └── ClearingRangeIndicator.cs
+│   ├── Snow/                               # [GĐ1+] Hệ thống tuyết biến dạng chia mảnh & ISnowClearer
+│   │   ├── ISnowClearer.cs
+│   │   ├── SnowClearerAgent.cs
+│   │   ├── SnowContainer.cs
+│   │   ├── SnowGridManager.cs
+│   │   ├── SnowChunk.cs
+│   │   ├── SnowFlyEffect.cs
+│   │   └── SnowFlyEffectPool.cs
+│   ├── Upgrades/                           # [GĐ1] Dữ liệu công cụ & hệ thống nâng cấp
+│   │   ├── ToolData.cs
+│   │   ├── UpgradeDefinition.cs
+│   │   ├── UpgradeConfig.cs
+│   │   └── UpgradeManager.cs
+│   ├── UI/                                 # [GĐ1] Giao diện Canvas tiếng Việt + Crosshair
+│   │   ├── HUDController.cs
+│   │   ├── UpgradePanelUI.cs
+│   │   ├── VictoryPanelUI.cs
+│   │   └── FloatingCoinText.cs             # [GĐ2] Chữ số "+Coins" bay lên khi xả tuyết
+│   ├── Audio/                              # [GĐ2] Điểm gắn âm thanh & AudioManager
+│   │   └── AudioManager.cs
+│   ├── AI/                                 # [GĐ3] Robot tự động xúc tuyết (NavMesh)
+│   │   ├── SnowRobotAI.cs
+│   │   └── RobotSpawner.cs
+│   ├── Vehicles/                           # [GĐ3] Xe tải ủi tuyết
+│   │   └── SnowPlowTruck.cs
+│   └── Editor/                             # [GĐ1] Script Editor hỗ trợ kiểm tra/dựng nhanh (nếu cần)
+├── Prefabs/
+│   ├── Player/
+│   │   ├── Player.prefab                   # [GĐ1] FPP tối giản (CharacterController + Camera + ToolHolder + CollectPoint)
+│   │   └── ClearingRangeIndicator.prefab   # [GĐ1] Vòng tròn phạm vi xúc đặt tại điểm Raycast tâm ngắm
+│   ├── Snow/
+│   │   ├── SnowFlyChunk.prefab             # [GĐ1]
+│   │   └── SnowClearParticle.prefab        # [GĐ1]
+│   ├── World/
+│   │   ├── MeltingStation.prefab           # [GĐ1]
+│   │   ├── UpgradePad.prefab               # [GĐ1]
+│   │   ├── ParkedCar.prefab                # [GĐ1]
+│   │   ├── HiddenCarKey.prefab             # [GĐ1]
+│   │   ├── PineTreeSnow.prefab             # [Wave 1 Blender] Cây thông tuyết viền map
+│   │   ├── WoodenFence.prefab              # [Wave 1 Blender] Hàng rào gỗ bao quanh
+│   │   └── StreetLamp.prefab               # [Wave 1 Blender] Cột đèn đường cổ điển phát sáng ấm
+│   ├── UI/
+│   │   ├── MainHUDCanvas.prefab            # [GĐ1]
+│   │   └── FloatingCoinText.prefab         # [GĐ2] Chữ "+Xu" World-space tại MeltingStation
+│   ├── AI/
+│   │   └── SnowRobot.prefab                # [GĐ3]
+│   └── Vehicles/
+│       └── SnowPlowTruck.prefab            # [GĐ3]
+├── ScriptableObjects/
+│   ├── Tools/
+│   │   ├── Tool_BareHands.asset            # [GĐ1]
+│   │   ├── Tool_SnowShovel.asset           # [GĐ1]
+│   │   └── Tool_SnowBlower.asset           # [GĐ2]
+│   └── Upgrades/
+│       └── UpgradeConfig.asset             # [GĐ1]
+├── Models/                                 # Model 3D Stylized Low-Poly xuất từ Blender 5.3 (.fbx) + Ring Mesh
+│   ├── WinterMitten.fbx                    # [Wave 1 Blender] Găng tay len mùa đông FPP
+│   ├── SnowShovel.fbx
+│   ├── SnowBlower.fbx                      # [GĐ2]
+│   ├── SnowRobot.fbx                       # [GĐ3]
+│   ├── SnowPlowTruck.fbx                   # [GĐ3]
+│   ├── SnowMound.fbx
+│   ├── ParkedCar.fbx
+│   ├── CarKey.fbx
+│   ├── MeltingStation.fbx
+│   ├── PineTreeSnow.fbx                    # [Wave 1 Blender] Cây thông 3 tầng phủ tuyết
+│   ├── WoodenFence.fbx                     # [Wave 1 Blender] Hàng rào gỗ mùa đông 4m
+│   ├── StreetLamp.fbx                      # [Wave 1 Blender] Cột đèn đường cổ điển
+│   └── RangeRingMesh.asset
+├── Audio/                                  # [GĐ2] 8 SFX + 1 BGM tổng hợp sẵn sàng thay thế
+│   ├── SFX_SnowScoop.wav
+│   ├── SFX_SnowHeavyBreak.wav
+│   ├── SFX_SnowBlower.wav
+│   ├── SFX_CoinDeposit.wav
+│   ├── SFX_UpgradeBuy.wav
+│   ├── SFX_KeyReveal.wav
+│   ├── SFX_KeyPickup.wav
+│   ├── SFX_Victory.wav
+│   └── BGM_WinterCozy.wav
+├── Shaders/                                # URP Custom Shader cho lưới tuyết Vertex Color (`URP_SnowVertexColor.shader`)
+├── Materials/                              # Các URP Lit/Custom Material theo bảng màu mùa đông
+├── Fonts/                                  # [GĐ1] TMP Font Asset hỗ trợ đầy đủ tiếng Việt (`Vietnamese_SDF.asset`)
+├── TextMesh Pro/                           # [GĐ1] TMP Essential Resources
+├── Settings/                               # (Đã có sẵn - URP & Volume Profiles)
+└── TutorialInfo/                           # (Đã có sẵn của template)
+```
+
+---
+
+## 4. Danh sách Script dự kiến
+
+### 4.1. Giai đoạn 1 — Cốt lõi & Endgame (FPP)
+
+| Thư mục | Tên Script | Trách nhiệm chính |
+|---|---|---|
+| `Core` | `GameManager.cs` | Quản lý trạng thái game (`Playing`, `Victory`), trạng thái nhiệm vụ (`FindCarKey` → `ReturnToCar` → `Victory`), quản lý tập trung trạng thái **khóa/mở khóa chuột** (`CursorLockMode.Locked` ↔ `CursorLockMode.None`) khi bật/tắt `UpgradePanelUI` hoặc `VictoryPanelUI`, tạm dừng xoay camera/xúc tuyết khi UI đang mở, và xử lý `RestartGame()`. |
+| `Core` | `MeltingStation.cs` | Vùng Trigger gần điểm spawn; khi chủ thể có `SnowContainer` bước vào sẽ trút tuyết liên tục ra khỏi túi theo tốc độ nhanh, tạo hiệu ứng tuyết bay từ `CollectPoint` vào lò sưởi và cộng `Coins` vào `UpgradeManager`. |
+| `Core` | `UpgradePad.cs` | Vùng Trigger bước vào sẽ tự động mở `UpgradePanelUI` (kèm mở khóa chuột); rời khỏi sẽ tự đóng (kèm khóa chuột lại). |
+| `Core` | `ParkedCar.cs` | Xe hơi của người chơi nằm gần spawn; hiển thị tín hiệu nổi bật khi người chơi đã có Chìa khóa xe, kích hoạt Chiến Thắng khi Player có chìa khóa tiến vào vùng Trigger. |
+| `Core` | `HiddenCarKey.cs` | Chìa khóa xe đặt dưới vùng tuyết dày phía xa (`>= 25.5m`); ẩn & khóa Collider khi tuyết che phủ, kiểm tra độ cao tuyết tại `(X, Z)` `< 0.05m` để tự trồi lên/xoay sáng và cho phép nhặt. |
+| `Player` | `PlayerController.cs` | Điều khiển FPP bằng New Input System: đọc `Player/Move` di chuyển tiến/lùi/sang ngang theo `transform.forward`/`transform.right` bằng `CharacterController` (không xoay thân theo hướng chạy, có trọng lực giữ chân sát đất); đọc `Player/Look` xoay Yaw cho `Player` và Pitch (kẹp `[-80°, +80°]`) cho `Main Camera`; tôn trọng trạng thái khóa điều khiển khi UI mở; nhận `MoveSpeed` từ `UpgradeManager`. |
+| `Player` | `PlayerToolVisual.cs` | Gắn trên `ToolHolder` ở góc dưới bên phải `Main Camera`. Điều khiển node con `Visuals`: khi `Tay không` thì ẩn hoặc hiện khối găng tối giản; khi mua `Xẻng` thì hiện model Xẻng lơ lửng trong `ToolHolder/Visuals` và tạo chuyển động lắc/vung nhẹ theo nhịp khi `SnowClearerAgent` đang xúc tuyết (sẵn sàng gắn `SnowBlower` ở GĐ2). |
+| `Player` | `ClearingRangeIndicator.cs` | Vòng tròn phẳng hiển thị phạm vi xúc tuyết; nhận vị trí điểm trúng Raycast từ `SnowClearerAgent` để đặt ngay trên mặt đất/tuyết tại tâm ngắm, tự co giãn đường kính theo `ClearingRadius` và tự ẩn khi tâm ngắm không chiếu trúng trong tầm với (`3.5m – 4.0m`). |
+| `Snow` | `ISnowClearer.cs` | Interface module dùng chung cho mọi đối tượng dọn tuyết (Player FPP, Robot, Xe tải). |
+| `Snow` | `SnowClearerAgent.cs` | Triển khai `ISnowClearer`; hỗ trợ chế độ `CrosshairRaycast` (bắn Raycast từ giữa `Main Camera` xuống mặt sân trong tầm `3.5m – 4.0m`, cập nhật `ClearingOrigin` & `ClearingRangeIndicator`, tự động xúc `SnowCell` trong bán kính khi túi chưa đầy, hút tuyết bay về `CollectPoint` dưới camera) và chế độ `TransformOffset` (cho Robot/Truck GĐ3). |
+| `Snow` | `SnowContainer.cs` | Quản lý `CurrentSnow`, `MaxCapacity`, `FillRatio`, `IsFull`, `IsEmpty`, nạp/rút tuyết và bắn sự kiện `OnSnowChanged`. Dùng chung cho Player và Robot/Xe ở GĐ3. |
+| `Snow` | `SnowGridManager.cs` | Quản lý Heightfield toàn map `64m × 64m` (`161 × 161` đỉnh) chia thành `8 × 8` `SnowChunk`, sinh cồn tuyết bằng `PerlinNoise` phân 3 vòng (Base/Giữa/Ngoài), khoét giảm độ cao theo falloff mượt, đẩy đỉnh sạch xuống `Y = -0.08f`, chọn vị trí giấu `HiddenCarKey`, tính `% Tuyết đã dọn` theo thể tích & cung cấp tìm điểm tuyết gần nhất cho Robot AI. |
+| `Snow` | `SnowChunk.cs` | Quản lý 1 mảnh lưới tuyết `8m × 8m` (`20 × 20` quads, `0.40m`/đỉnh, không `MeshCollider`); tái sử dụng buffer `vertices`/`normals`/`colors` không sinh rác bộ nhớ và chỉ cập nhật khi mảnh bị chạm tới. |
+| `Snow` | `SnowFlyEffect.cs` | Di chuyển cục tuyết bay theo đường cong Parabol từ ô tuyết vừa xúc về `CollectPoint` phía dưới `Main Camera` (hoặc từ người chơi vào `MeltingStation`), sau đó trả về pool. |
+| `Snow` | `SnowFlyEffectPool.cs` | Object Pool gọn nhẹ cho `SnowFlyEffect` (và particle burst), tránh sinh rác bộ nhớ (`GC Alloc`) khi xúc tuyết liên tục. |
+| `Upgrades` | `ToolData.cs` | `ScriptableObject` mô tả từng công cụ (`toolId`, `displayNameVi`, `baseRadius`, `baseClearSpeed`, `unlockCost`, `clearingShape`). |
+| `Upgrades` | `UpgradeDefinition.cs` & `UpgradeConfig.cs` | Enum `StatUpgradeType`, struct `StatUpgradeSpec` và `ScriptableObject` `UpgradeConfig` mô tả công thức giá và mức tăng theo từng cấp cho `ClearingRadius`, `BagCapacity`, `MoveSpeed`. |
+| `Upgrades` | `UpgradeManager.cs` | Quản lý `Coins`, công cụ đã mở khóa, cấp độ các chỉ số nâng cấp, tính tổng chỉ số hiện tại và đồng bộ tức thì vào `PlayerController`, `SnowClearerAgent`, `SnowContainer`, `PlayerToolVisual` và `ClearingRangeIndicator`. |
+| `UI` | `HUDController.cs` | Điều khiển HUD tiếng Việt: **Crosshair** (dấu chấm tâm ngắm chính giữa màn hình, đổi sắc/phản hồi nhẹ khi ngắm trúng tuyết trong tầm với hoặc khi đầy túi), thanh trên cùng (`% Tuyết đã dọn`, `Tiền (Coins)`, thanh `Túi tuyết (X / Max)`, `Công cụ hiện tại`, `Trạng thái nhiệm vụ`), và gợi ý phím mở bảng Nâng cấp (`Tab` / `B` hoặc bước lên `UpgradePad`). |
+| `UI` | `UpgradePanelUI.cs` | Bảng Nâng cấp (mua Xẻng, nâng Phạm vi xúc, Sức chứa túi, Tốc độ di chuyển) hiển thị cấp/giá/trạng thái đủ tiền; tự động yêu cầu mở khóa chuột (`CursorLockMode.None`) khi hiện và khóa chuột lại khi đóng. |
+| `UI` | `VictoryPanelUI.cs` | Màn hình Chiến Thắng hiển thị chúc mừng, thống kê `% Tuyết đã dọn` & thời gian hoàn thành, nút `Chơi lại`; tự động mở khóa chuột (`CursorLockMode.None`) khi kích hoạt. |
+
+### 4.2. Script mở rộng dự kiến ở Giai đoạn 2 & Giai đoạn 3
+
+| Giai đoạn | Thư mục | Tên Script | Trách nhiệm chính |
+|---|---|---|---|
+| **GĐ2** | `Core` | `FeedbackManager.cs` | Rung nhẹ `Main Camera` FPP khi xúc tuyết dày/mua nâng cấp, punch scale cho UI & `ToolHolder`. |
+| **GĐ2** | `UI` | `FloatingCoinText.cs` | Chữ số `+Coins` nổi lên (pooled) tại `MeltingStation` khi xả tuyết. |
+| **GĐ2** | `Audio` | `AudioManager.cs` | Điểm gắn SFX (xúc tuyết, tiếng xu rơi, mua nâng cấp, nhặt chìa khóa, chiến thắng) và BGM mùa đông ấm áp. |
+| **GĐ3** | `AI` | `SnowRobotAI.cs` | Dùng `NavMeshAgent` + `SnowClearerAgent` (chế độ `TransformOffset`) + `SnowContainer`: tự tìm cụm tuyết gần nhất → dọn tới khi đầy → tự quay về `MeltingStation` đổ lấy tiền → lặp lại. |
+| **GĐ3** | `AI` | `RobotSpawner.cs` | Cho phép mua/nâng cấp số lượng & tốc độ Robot từ `UpgradePanelUI`. |
+| **GĐ3** | `Vehicles` | `SnowPlowTruck.cs` | Xe ủi tuyết người chơi có thể mua và lái (ngồi góc nhìn cabin FPP hoặc tự vận hành), dùng chung `SnowClearerAgent` (chế độ `TransformOffset`) với lưỡi ủi rộng và thùng chứa lớn. |
+
+---
+
+## 5. Danh sách Prefab dự kiến (tối giản FPP & chuẩn tách `Visuals`)
+
+| Prefab | Đường dẫn | Hierarchy & Thành phần chính |
+|---|---|---|
+| **Player** | `Assets/Prefabs/Player/Player.prefab` | `Player` (`CharacterController`, `PlayerController`, `SnowContainer`, `SnowClearerAgent`) → con: `Main Camera` (tầm mắt `y ≈ 1.6m`, `Camera`, `UniversalAdditionalCameraData`, `AudioListener`) → các con của `Main Camera`: `ToolHolder` (góc dưới phải camera, gắn `PlayerToolVisual` → `Visuals` chứa khối găng tối giản/ẩn cho Tay không & model Xẻng lơ lửng) và `CollectPoint` (Transform phía dưới camera làm đích hút tuyết bay về). **Không có thân, đầu, mũ hay ba lô.** |
+| **ClearingRangeIndicator** | `Assets/Prefabs/Player/ClearingRangeIndicator.prefab` | `ClearingRangeIndicator` (`ClearingRangeIndicator`) → con: `Visuals` (vòng tròn/đĩa mảnh không Collider, đặt tại điểm Raycast từ tâm ngắm nâng theo độ cao tuyết tại đó và tự scale theo `ClearingRadius`). |
+| **SnowFlyChunk** | `Assets/Prefabs/Snow/SnowFlyChunk.prefab` | `SnowFlyChunk` (`SnowFlyEffect`) → con: `Visuals` (Sphere nhỏ màu tuyết trắng, không Collider). |
+| **SnowClearParticle** | `Assets/Prefabs/Snow/SnowClearParticle.prefab` | `ParticleSystem` tạo hiệu ứng bụi/hạt tuyết bắn nhẹ lên khi xúc, shader URP Particles Unlit. |
+| **MeltingStation** | `Assets/Prefabs/World/MeltingStation.prefab` | `MeltingStation` (`BoxCollider [IsTrigger]`, `MeltingStation`) → con: `Visuals` (bệ lò sưởi + lõi phát sáng cam ấm + đèn Point Light nhẹ), `DepositPoint` (đích tuyết bay vào khi xả). |
+| **UpgradePad** | `Assets/Prefabs/World/UpgradePad.prefab` | `UpgradePad` (`BoxCollider [IsTrigger]`, `UpgradePad`) → con: `Visuals` (bệ phát sáng xanh ngọc + cột bảng hiệu đơn giản). |
+| **ParkedCar** | `Assets/Prefabs/World/ParkedCar.prefab` | `ParkedCar` (`BoxCollider` vật lý + vùng `Trigger` tương tác, `ParkedCar`) → con: `Visuals` (thân xe, cabin kính, 4 bánh xe, đèn pha — ghép từ primitives dễ thay bằng model xe Blender). |
+| **HiddenCarKey** | `Assets/Prefabs/World/HiddenCarKey.prefab` | `HiddenCarKey` (`SphereCollider [IsTrigger]`, `HiddenCarKey`) → con: `Visuals` (chìa khóa vàng phát sáng ghép từ primitives, tự xoay & nhấp nhô khi lộ ra). |
+| **MainHUDCanvas** | `Assets/Prefabs/UI/MainHUDCanvas.prefab` | `Canvas` (Screen Space Overlay, `CanvasScaler` Scale With Screen Size `1920x1080`, Match `0.5`, `GraphicRaycaster`) → `Crosshair` (dấu chấm tâm ngắm chính giữa màn hình), `TopHUDPanel`, `MissionBanner`, `ControlsHint`, `UpgradePanel`, `VictoryPanel`. |
+| **SnowRobot** *(GĐ3)* | `Assets/Prefabs/AI/SnowRobot.prefab` | `SnowRobot` (`NavMeshAgent`, `SnowRobotAI`, `SnowContainer`, `SnowClearerAgent`) → con: `Visuals`. |
+| **SnowPlowTruck** *(GĐ3)* | `Assets/Prefabs/Vehicles/SnowPlowTruck.prefab` | `SnowPlowTruck` (`CharacterController`/`Rigidbody`, `SnowPlowTruck`, `SnowContainer`, `SnowClearerAgent`) → con: `Visuals` (thân xe tải + lưỡi ủi phía trước). |
+
+---
+
+## 6. Checklist chi tiết triển khai theo từng giai đoạn
+
+### Giai đoạn 1 — Bản chơi thử cốt lõi & Endgame (FPP) *(Đã hoàn tất xây dựng, đang chờ người dùng Play test)*
+
+- [x] **1.1. Chuẩn bị cấu trúc thư mục, Layer, Model Blender, Material & Font tiếng Việt**
+  - [x] Tạo đủ thư mục trong `Assets/` (`Models`, `Scripts/{Core,Player,Snow,Upgrades,UI}`, `Prefabs/{Player,Snow,World,UI}`, `ScriptableObjects/{Tools,Upgrades}`, `Materials`, `Fonts`).
+  - [x] Xuất 5 model Low-Poly `.fbx` bằng Blender 5.3 CLI (`SnowShovel.fbx`, `SnowMound.fbx`, `ParkedCar.fbx`, `CarKey.fbx`, `MeltingStation.fbx`) vào `Assets/Models/` (Apply All Transforms, Origin ở đáy tâm, `1 unit = 1m`) và remap URP Materials.
+  - [x] Thêm Layer `Ground` trong `ProjectSettings/TagManager.asset` để Raycast tâm ngắm FPP nhận diện mặt sân ổn định.
+  - [x] Tạo bộ URP Materials phân màu sáng sủa, ấm cúng (`Ground`, `Wall`, `Snow`, `GloveMinimal`, `ShovelBlade/Wood/Grip`, `StationMetal/Accent/Glow`, `UpgradePadGlow`, `CarBody/Glass/Wheel/Lights`, `KeyGold/Accent`, `RangeRing`, `WinterSky`).
+  - [x] Import TMP Essential Resources và tạo TMP Font Asset `Assets/Fonts/Vietnamese_SDF.asset` (Dynamic OS Font `Segoe UI`) hỗ trợ hiển thị trọn vẹn dấu tiếng Việt.
+
+- [x] **1.2. Hệ thống Tuyết dạng lưới & Kiến trúc Module (`Scripts/Snow/`)**
+  - [x] Viết interface `ISnowClearer` và component `SnowContainer` (quản lý sức chứa & sự kiện thay đổi).
+  - [x] Viết `SnowCell` (lưu lượng tuyết, hiệu ứng thu nhỏ mượt khi bị xúc, sự kiện `OnCellCleared`).
+  - [x] Viết `SnowGridManager` (sinh lưới 18×18 = 270 ô hoạt động, chừa vùng an toàn quanh Base/Car/Spawn, truy vấn dọn tuyết theo bán kính `O(k)`, tính `% Tuyết đã dọn`, chọn vị trí ngẫu nhiên ở vùng xa cho `HiddenCarKey`).
+  - [x] Viết `SnowClearerAgent` hỗ trợ chế độ **Crosshair Raycast** (chiếu tia từ tâm ngắm `Main Camera` xuống `Ground` trong tầm với `3.8m`, đặt tâm xúc & vòng tròn `ClearingRangeIndicator` tại điểm trúng, tự động xúc khi túi còn trống, đẩy tuyết bay về `CollectPoint` dưới camera) và chế độ `TransformOffset` sẵn sàng cho GĐ3.
+  - [x] Viết `SnowFlyEffect` & `SnowFlyEffectPool` (hiệu ứng cục tuyết bay vòng cung hút về phía dưới camera và bay vào lò sưởi khi xả).
+
+- [x] **1.3. Điều khiển FPP, Camera, Khóa chuột & Dụng cụ lơ lửng (`Scripts/Player/`)**
+  - [x] Viết `PlayerController` dùng **New Input System** (`InputSystem.actions.Enable()` khi khởi tạo), đọc `Player/Move` (WASD / mũi tên di chuyển tiến/lùi/sang ngang theo hướng camera, không xoay thân theo hướng chạy) và `Player/Look` (xoay chuột Yaw trên `Player`, Pitch kẹp `[-80°, +80°]` trên `Main Camera` con).
+  - [x] Tích hợp cơ chế **khóa chuột giữa màn hình** (`CursorLockMode.Locked`) khi đang chơi và **tự động mở khóa chuột** (`CursorLockMode.None`) khi mở `UpgradePanelUI` hoặc `VictoryPanelUI` (đồng thời dừng xoay camera & xúc tuyết lúc mở UI).
+  - [x] Viết `PlayerToolVisual` gắn trên `Main Camera/ToolHolder`: quản lý `ToolHolder/Visuals` (hiển thị khối găng tối giản khi `Tay không`, hiện `SnowShovel.fbx` lơ lửng và lắc nhẹ khi xúc tuyết).
+  - [x] Viết `ClearingRangeIndicator` cập nhật vị trí tại điểm Raycast tâm ngắm trên mặt tuyết, scale theo `ClearingRadius` và ẩn khi nhìn ra ngoài tầm với `3.8m`.
+
+- [x] **1.4. Hệ thống Nâng cấp & Công cụ (`Scripts/Upgrades/`)**
+  - [x] Tạo `ToolData` (`ScriptableObject`) và 2 asset: `Tool_BareHands.asset` (`Tay không`), `Tool_SnowShovel.asset` (`Xẻng xúc tuyết`).
+  - [x] Tạo `UpgradeDefinition` / `UpgradeConfig` và `UpgradeConfig.asset` cho 3 chỉ số (`Phạm vi xúc`, `Sức chứa túi`, `Tốc độ chạy`).
+  - [x] Viết `UpgradeManager` (quản lý `Coins`, mua Xẻng, nâng cấp chỉ số, cộng dồn và đồng bộ tức thì vào `PlayerController`, `SnowClearerAgent`, `SnowContainer`, `PlayerToolVisual` và `ClearingRangeIndicator`).
+
+- [x] **1.5. Trạm đổ tuyết, Khu nâng cấp & Vòng lặp Endgame (`Scripts/Core/`)**
+  - [x] Viết `MeltingStation` (bước vào tự động xả tuyết trong túi theo luồng nhanh, tạo tuyết bay vào lò sưởi và cộng `Coins`).
+  - [x] Viết `UpgradePad` (chỉ dùng `OnTriggerEnter` mở `UpgradePanelUI` + mở khóa chuột, `OnTriggerExit` đóng; nút Đóng và phím `ESC` đóng được bảng ngay cả khi đang đứng trên bệ).
+  - [x] Viết `HiddenCarKey` (trigger bán kính `1.5m`, ẩn dưới ô tuyết được chọn ở vùng xa; lộ diện, xoay sáng và cho nhặt khi ô tuyết đó sạch).
+  - [x] Viết `ParkedCar` (nhận diện Player có chìa khóa tiến gần để kích hoạt Chiến Thắng).
+  - [x] Viết `GameManager` (quản lý trạng thái nhiệm vụ, điều phối khóa/mở khóa chuột tập trung, sự kiện thắng, `RestartGame()`).
+
+- [x] **1.6. Giao diện UI Canvas tiếng Việt & Tâm ngắm (`Scripts/UI/`)**
+  - [x] Thiết lập `EventSystem` dùng **`InputSystemUIInputModule`** (tương thích `activeInputHandler: 1`).
+  - [x] Dựng `MainHUDCanvas` + `HUDController`: dấu chấm tâm ngắm **Crosshair** ở chính giữa màn hình (phản hồi nhẹ khi ngắm trúng vùng tuyết trong tầm với), thanh trên cùng gồm `% Tuyết đã dọn`, `Tiền (Coins)`, thanh `Túi tuyết (X / Max)`, `Công cụ hiện tại`, thanh `Nhiệm vụ` (`Hãy dọn tuyết để tìm Chìa khóa xe!` → `Đã có chìa khóa! Quay lại xe hơi!`), và phím mở nhanh bảng Nâng cấp (`Tab` / `B`).
+  - [x] Dựng `UpgradePanelUI` (nút mua Xẻng + 3 nút nâng chỉ số + nút Đóng, tự động mở/khóa chuột khi bật/tắt).
+  - [x] Dựng `VictoryPanelUI` (màn hình Chiến Thắng + nút `Chơi lại`, tự động mở khóa chuột).
+
+- [x] **1.7. Lắp ráp Prefabs, Dựng Scene `Assets/Scenes/MainGame.unity` & Kiểm thử**
+  - [x] Tạo đầy đủ 10 Prefabs (tối giản `Player.prefab` không thân/tay/ba lô, có `Main Camera` → `ToolHolder/Visuals` & `CollectPoint`; gắn 5 model `.fbx` vào đúng node `Visuals` của từng Prefab).
+  - [x] Dựng Scene `Assets/Scenes/MainGame.unity`: ánh sáng mùa đông sáng sủa ấm áp + `Global Volume`, mặt sân (Layer `Ground`) + tường chắn ranh giới, `SnowGridManager`, `Player`, `ClearingRangeIndicator`, `MeltingStation`, `UpgradePad`, `ParkedCar`, `HiddenCarKey`, `MainHUDCanvas`, `EventSystem`.
+  - [x] Thêm `Assets/Scenes/MainGame.unity` vào `ProjectSettings/EditorBuildSettings.asset` (index `0`).
+  - [x] Kiểm tra biên dịch **0 compiler errors** và kiểm tra Play Mode (`Stage1Verify`: 270 ô tuyết, 329 Renderers 0 `Default-Material`, 0 lỗi Console runtime).
+  - [x] Hoàn tất Giai đoạn 1 và được người dùng xác nhận chuyển sang Giai đoạn 2.
+
+---
+
+### Giai đoạn 2 — Mở rộng Gameplay & Cảm giác chơi "Đã tay" *(Đã hoàn tất xây dựng, đang chờ người dùng Play test)*
+
+- [x] **2.1. Công cụ mới: Máy thổi tuyết (`SnowBlower`)**
+  - [x] Tạo `Tool_SnowBlower.asset` (`baseRadius = 3.1m`, `baseClearSpeed = 7.8`, `unlockCost = 140`, `clearingShape = "Cone"`, tầm ngắm `4.6m`).
+  - [x] Xuất `Assets/Models/SnowBlower.fbx` bằng Blender 5.3 CLI, remap URP Material, gắn `SnowBlowerVisual` + `BlowerJetParticle` vào `Main Camera/ToolHolder/Visuals` trong `Player.prefab`.
+  - [x] Bổ sung nhánh mua `Máy thổi tuyết` (`BlowerRow`) trong `UpgradeManager` & `UpgradePanelUI`.
+- [x] **2.2. Tuyết nhiều lớp dày hơn (Multi-layer Snow)**
+  - [x] Mở rộng `SnowGridManager` & `SnowCell` hỗ trợ phân vùng 3 lớp tuyết (L1: 42 ô, L2: 110 ô, L3: 118 ô — chuyển sắc từ trắng xốp → xanh băng nhạt → lam băng sâu, chiều cao tăng dần).
+  - [x] Khu vực xa (bao gồm ô giấu `HiddenCarKey`) có tuyết nhiều lớp dày hơn (`L3`) tạo cảm giác tiến trình rõ rệt.
+- [x] **2.3. Game Feel ("Đã tay") & Điểm gắn Âm thanh**
+  - [x] Tạo `FeedbackManager.cs`: rung nhẹ `Main Camera` FPP khi phá tầng tuyết dày/mở khóa công cụ/lộ chìa khóa/chiến thắng, hiệu ứng nảy (`PunchScale` unscaled time) cho nút nâng cấp, số Xu, banner nhiệm vụ và `ToolHolder`.
+  - [x] Tạo `FloatingCoinText.cs` & `FloatingCoinText.prefab`: hiệu ứng chữ số `"+X Xu"` nổi lên (pooled) tại `MeltingStation` khi quy đổi tuyết, kết hợp mượt hóa thanh `Túi tuyết`.
+  - [x] Tạo `AudioManager.cs` + 9 file `.wav` trong `Assets/Audio/` gắn sẵn vào Inspector (tiếng xúc tuyết, phá tuyết dày, máy thổi tuyết, xu rơi, mua nâng cấp, lộ/nhặt chìa khóa, chiến thắng và BGM mùa đông êm ái), kiểm tra Play Mode (`Stage2Verify`: `Issues=0`, 0 lỗi Console).
+  - [x] Hoàn tất Giai đoạn 2 và được người dùng xác nhận chuyển sang Giai đoạn 3.
+
+---
+
+### Giai đoạn 3 — Tự động hóa & Phương tiện hạng nặng *(Đã hoàn tất toàn bộ)*
+
+- [x] **3.1. Robot tự động xúc tuyết (`SnowRobotAI`)**
+  - [x] Thêm `NavMeshSurface` lên `Environment` trong `MainGame.unity`, bake và lưu `Assets/Scenes/MainGame_NavMesh.asset`; bổ sung `NavMeshObstacle` (`carving = true` cho `ParkedCar`, `carving = false` cho `SnowPlowTruck`).
+  - [x] Xuất `Assets/Models/SnowRobot.fbx` bằng Blender 5.3 CLI, tạo `SnowRobot.prefab` (node `Visuals` tách riêng) gắn `NavMeshAgent` + `Rigidbody (isKinematic)` + `CapsuleCollider` + `SnowContainer` + `SnowClearerAgent` (`TransformOffset`) + `SnowRobotAI`.
+  - [x] Viết `SnowRobotAI.cs`: vòng lặp AI (Tìm cụm tuyết gần nhất → Di chuyển & dọn tuyết → Đầy khoang thì quay về `MeltingStation` đổ lấy `Coins` cho người chơi → Tiếp tục).
+  - [x] Viết `RobotSpawner.cs` và thêm mục mua Robot (`0/4`) & nâng cấp Tốc độ Robot (`0/3`) trên `UpgradePanelUI`.
+- [x] **3.2. Xe tải ủi tuyết (`SnowPlowTruck`)**
+  - [x] Xuất `Assets/Models/SnowPlowTruck.fbx` bằng Blender 5.3 CLI, tạo `SnowPlowTruck.prefab` (node `Visuals` tách riêng) gắn `CharacterController` + `NavMeshObstacle` + `SnowContainer (120)` + `SnowClearerAgent` (`TransformOffset`, bán kính lưỡi ủi rộng `2.6m`, tốc độ `18`) + `SnowPlowTruck`.
+  - [x] Viết `SnowPlowTruck.cs`: mua mở khóa từ bảng Nâng cấp (`260 Xu`), hiển thị gợi ý & nhấn `[E]` để lên/xuống xe lái từ góc nhìn cabin FPP (W/S tiến lùi, A/D bẻ lái, hỗ trợ nhặt Chìa khóa & kích hoạt Chiến Thắng), tự đổ tuyết khi đi ngang `MeltingStation`.
+  - [x] Mở rộng `UpgradePanelUI` sang bố cục 2 cột × 4 hàng sắc nét, kiểm tra Play Mode & NavMesh Validation (`Stage3Verify`: `Cells=255, Robots=1, TruckUnlocked=True, NavMesh=OK, Renderers=318, Issues=0`, 0 lỗi Console).
+
+---
+
+### Nâng cấp Map `64m × 64m` & Lưới Tuyết Biến Dạng Chia Mảnh (`SnowChunk`) *(Đã xong kỹ thuật, đang chờ Play test)*
+
+- [x] **1. Lưới tuyết biến dạng chia mảnh (`SnowChunk` + `SnowGridManager` + Shader URP)**
+  - [x] Xóa `SnowCell.cs` / `SnowCell.prefab` (không còn spawn khối Sphere rời).
+  - [x] Tạo custom shader [URP_SnowVertexColor.shader](file:///c:/UnityFile/CleanSnow/Assets/Shaders/URP_SnowVertexColor.shader) cho `Mat_Snow.mat` (trắng tinh khiết `#FFFFFF`, Smoothness `0.20`, nhận Vertex Color xanh băng nhạt `#DCEEFF` ở chân tuyết & rãnh khoét, có `ShadowCaster` và `DepthOnly`).
+  - [x] Viết `SnowChunk.cs` (lưới `8 × 8` mảnh, mỗi mảnh `20 × 20` quads ~ `0.40m`/đỉnh, không `MeshCollider`, buffer tái sử dụng giữ 60 FPS).
+  - [x] Nâng cấp `SnowGridManager.cs`: tạo cồn tuyết `Mathf.PerlinNoise` tự nhiên (`0.38m – 1.20m`), khoét mịn theo đường cong falloff, đẩy đỉnh sạch (`<= 0.01f`) xuống `Y = -0.08f` chống Z-fighting, cập nhật pháp tuyến liên mảnh mượt mà không hở mép, tính `% Tuyết đã dọn` theo thể tích.
+  - [x] Cập nhật `HiddenCarKey.cs` & `GameManager.cs` kiểm tra trực tiếp `GetSnowHeightAtWorldPos` `< 0.05m` để lộ chìa khóa.
+  - [x] Cập nhật `SnowClearerAgent.cs` nâng `ClearingRangeIndicator` theo độ cao mặt tuyết tại điểm Raycast `Ground`.
+- [x] **2. Mở rộng Map `64m × 64m`, Ánh sáng mùa đông & Cân bằng thông số**
+  - [x] Mở rộng `Ground` + 4 tường bao thành `64m × 64m` trong `MainGame.unity`, dời cụm Base (`Player`, `ParkedCar`, `MeltingStation`, `UpgradePad`, `SnowPlowTruck`) vào trung tâm sân sạch và re-bake `MainGame_NavMesh.asset`.
+  - [x] Thiết lập 3 vùng tuyết (Base sạch `R ≤ 7.4m`, Vòng giữa `0.38m – 0.65m`, Vòng ngoài `0.82m – 1.20m`, giấu chìa khóa cách spawn `>= 25.5m`).
+  - [x] Chỉnh ánh sáng mùa đông (`Directional Light` trắng ấm + bóng đổ xanh nhạt, Skybox & sương mù trong trẻo, `m_ShadowDistance = 85`).
+  - [x] Cân bằng `UpgradeConfig.asset` & `PlayerController` / `MeltingStation` / `SnowPlowTruck`: tốc độ chạy cơ bản `6.5 m/s`, sức chứa túi cơ bản `22`, nâng cấp tối đa `8` cấp cho Phạm vi / Túi / Tốc độ.
+- [x] **3. Play test bản nâng cấp Map `64m × 64m` & Lưới Tuyết `SnowChunk` trước khi bổ sung model Blender** *(Đã đạt 0 lỗi, 24,341 đỉnh tuyết, chống Z-fighting `-0.08f`)*
+
+---
+
+### Nâng cấp Đồ họa Đợt 1 bằng Blender 5.3 (Stylized Low-Poly Mùa Đông Ấm Cúng) *(Đã hoàn tất & sẵn sàng Play test)*
+
+- [x] **1. Thiết kế & xuất 8 model Stylized Low-Poly bằng Blender 5.3 (`fbx_unity`, Origin đáy tâm, `1 unit = 1m`) + QA 4 góc**
+  - [x] `WinterMitten.fbx`: Đôi găng tay len mùa đông bo tròn có cổ lông & viền xanh gắn vào `BareHandsVisual`.
+  - [x] `SnowShovel.fbx`: Xẻng xúc tuyết cán gỗ tay cầm chữ D và lưỡi kim loại uốn cong gắn vào `SnowShovelVisual`.
+  - [x] `ParkedCar.fbx`: Xe hơi Low-Poly mùa đông có bánh xe, đèn pha/hậu phát sáng, kính lái nghiêng & phủ nhẹ tuyết gắn vào `ParkedCar/Visuals`.
+  - [x] `MeltingStation.fbx`: Lò sưởi gạch-kim loại có ống khói phủ tuyết và buồng lửa phát sáng cam ấm gắn vào `MeltingStation/Visuals`.
+  - [x] `CarKey.fbx`: Chìa khóa vàng kim vòng móc liền mạch, móc xanh và răng chìa rõ nét gắn vào `HiddenCarKey/Visuals`.
+  - [x] `PineTreeSnow.fbx`, `WoodenFence.fbx`, `StreetLamp.fbx`: Bộ trang trí cảnh quan mùa đông gắn vào 3 Prefab mới trong `Assets/Prefabs/World/`.
+- [x] **2. Trang trí viền cảnh quan Map `64m × 64m` & Remap URP Materials**
+  - [x] Tắt `MeshRenderer` trên 4 bức tường `Wall_North/South/East/West` (giữ nguyên `BoxCollider` tàng hình khóa biên map) và bổ sung `SnowMeadowSkirt` nền tuyết ngoài rào.
+  - [x] Rải `64` đoạn `WoodenFence`, `141` cây thông `PineTreeSnow`, `10` cột đèn `StreetLamp` phát sáng vàng ấm quanh Base & chu vi sân, đồng bộ URP Lit Material (`0` `Default-Material`, `0` lỗi shader).
+  - [x] Re-bake `MainGame_NavMesh.asset` và kiểm tra Play Mode (`0` lỗi Console).
