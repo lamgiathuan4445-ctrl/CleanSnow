@@ -14,7 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: bare_hands
   displayNameVi: "Tay kh\xF4ng"
-  baseRadius: 1.4
-  baseClearSpeed: 1.8
+  baseRadius: 0.75
+  baseClearSpeed: 0.65
+  reachDistance: 2.8
+  falloffExponent: 2.4
+  flyEffectInterval: 0.22
+  burstParticleCount: 2
   unlockCost: 0
   clearingShape: Circle

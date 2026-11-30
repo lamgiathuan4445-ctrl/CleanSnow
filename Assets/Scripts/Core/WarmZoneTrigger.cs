@@ -3,10 +3,10 @@ using UnityEngine;
 namespace CleanSnow.Core
 {
     /// <summary>
-    /// Marks a trigger volume (such as inside ArcticWarehouse or near MeltingStation)
+    /// Marks a trigger volume (such as inside ArcticWarehouse, near MeltingStation, or around HeatBeacon)
     /// that warms the player up instead of draining body temperature.
     /// </summary>
-    [RequireComponent(typeof(BoxCollider))]
+    [RequireComponent(typeof(Collider))]
     public class WarmZoneTrigger : MonoBehaviour
     {
         [Header("Warm Zone Settings")]
@@ -18,16 +18,16 @@ namespace CleanSnow.Core
 
         private void Reset()
         {
-            BoxCollider box = GetComponent<BoxCollider>();
-            if (box != null)
-                box.isTrigger = true;
+            Collider col = GetComponent<Collider>();
+            if (col != null)
+                col.isTrigger = true;
         }
 
         private void Awake()
         {
-            BoxCollider box = GetComponent<BoxCollider>();
-            if (box != null && !box.isTrigger)
-                box.isTrigger = true;
+            Collider col = GetComponent<Collider>();
+            if (col != null && !col.isTrigger)
+                col.isTrigger = true;
         }
     }
 }

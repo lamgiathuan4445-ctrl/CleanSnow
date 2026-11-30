@@ -12,6 +12,7 @@ namespace CleanSnow.Player
         [SerializeField] private float heightOffset = 0.03f;
         [SerializeField] private Color readyColor = new Color(0.22f, 0.74f, 0.97f, 0.72f);
         [SerializeField] private Color blowerReadyColor = new Color(0.40f, 0.92f, 1.00f, 0.80f);
+        [SerializeField] private Color thermalReadyColor = new Color(1.00f, 0.48f, 0.14f, 0.85f);
         [SerializeField] private Color fullBagColor = new Color(0.98f, 0.45f, 0.09f, 0.72f);
 
         private MaterialPropertyBlock propBlock;
@@ -38,12 +39,12 @@ namespace CleanSnow.Player
             visualsRoot.localScale = new Vector3(r, 1f, r);
         }
 
-        public void UpdatePose(Vector3 worldHitPoint, bool visible, bool isBagFull, bool isBlowerActive = false)
+        public void UpdatePose(Vector3 worldHitPoint, bool visible, bool isBagFull, bool isBlowerActive = false, bool isThermalActive = false)
         {
-            UpdatePose(worldHitPoint, Vector3.up, visible, isBagFull, isBlowerActive);
+            UpdatePose(worldHitPoint, Vector3.up, visible, isBagFull, isBlowerActive, isThermalActive);
         }
 
-        public void UpdatePose(Vector3 worldHitPoint, Vector3 surfaceNormal, bool visible, bool isBagFull, bool isBlowerActive = false)
+        public void UpdatePose(Vector3 worldHitPoint, Vector3 surfaceNormal, bool visible, bool isBagFull, bool isBlowerActive = false, bool isThermalActive = false)
         {
             Vector3 up = surfaceNormal.sqrMagnitude > 0.001f ? surfaceNormal.normalized : Vector3.up;
             transform.position = worldHitPoint + up * heightOffset;
@@ -57,7 +58,7 @@ namespace CleanSnow.Player
 
                 Color targetColor = isBagFull
                     ? fullBagColor
-                    : (isBlowerActive ? blowerReadyColor : readyColor);
+                    : (isThermalActive ? thermalReadyColor : (isBlowerActive ? blowerReadyColor : readyColor));
 
                 ringRenderer.GetPropertyBlock(propBlock);
                 propBlock.SetColor(BaseColorId, targetColor);

@@ -21,6 +21,7 @@ namespace CleanSnow.UI
         [SerializeField] private UnityEngine.UI.Slider bagSlider;
         [SerializeField] private UnityEngine.UI.Image bagFillImage;
         [SerializeField] private TMP_Text toolNameText;
+        [SerializeField] private TMP_Text heatBeaconCountText;
         [SerializeField] private TMP_Text missionText;
         [SerializeField] private GameObject bagFullHintObject;
         [SerializeField] private UnityEngine.UI.Button openUpgradeButton;
@@ -325,13 +326,26 @@ namespace CleanSnow.UI
 
         private void UpdateToolDisplay()
         {
-            if (toolNameText == null || UpgradeManager.Instance == null)
+            if (UpgradeManager.Instance == null)
                 return;
 
-            string toolName = UpgradeManager.Instance.CurrentTool != null
-                ? UpgradeManager.Instance.CurrentTool.displayNameVi
-                : "Tay không";
-            toolNameText.text = $"Công cụ: {toolName}";
+            if (toolNameText != null)
+            {
+                string toolName = UpgradeManager.Instance.CurrentTool != null
+                    ? UpgradeManager.Instance.CurrentTool.displayNameVi
+                    : "Tay không";
+                toolNameText.text = $"Công cụ: {toolName}";
+            }
+
+            if (heatBeaconCountText != null)
+            {
+                int avail = UpgradeManager.Instance.HeatBeaconsAvailable;
+                int purchased = UpgradeManager.Instance.HeatBeaconsPurchased;
+                int maxCount = UpgradeManager.Instance.MaxHeatBeacons;
+                heatBeaconCountText.text = purchased > 0
+                    ? $"Cột sưởi [F]: {avail} / {purchased}"
+                    : $"Cột sưởi [F]: 0 / {maxCount}";
+            }
         }
 
         private void UpdateMission(GameManager.MissionState mission)

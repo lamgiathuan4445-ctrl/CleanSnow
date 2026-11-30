@@ -14,7 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: snow_blower
   displayNameVi: "M\xE1y th\u1ED5i tuy\u1EBFt"
-  baseRadius: 3.1
-  baseClearSpeed: 7.8
-  unlockCost: 140
+  baseRadius: 3.4
+  baseClearSpeed: 7
+  reachDistance: 4.8
+  falloffExponent: 1.2
+  flyEffectInterval: 0.07
+  burstParticleCount: 8
+  unlockCost: 550
   clearingShape: Cone

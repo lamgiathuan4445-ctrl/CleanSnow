@@ -11,6 +11,7 @@ namespace CleanSnow.Snow
         Vector3 ClearingForward { get; }
         float ClearingRadius { get; }
         float ClearingPower { get; }
+        float FalloffExponent { get; }
         bool UseConeClearing { get; }
         float ConeHalfAngleDegrees { get; }
         bool CanClearSnow { get; }

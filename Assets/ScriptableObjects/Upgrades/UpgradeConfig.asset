@@ -16,12 +16,12 @@ MonoBehaviour:
   baseMoveSpeed: 7
   radiusSpec:
     type: 0
-    displayNameVi: "Ph\u1EA1m vi x\xFAc"
-    unitSuffix: m
-    maxLevel: 12
-    baseCost: 20
-    costIncreasePerLevel: 22
-    bonusPerLevel: 0.45
+    displayNameVi: "Ph\u1EA1m vi ph\u1EE5 tr\u1EE3"
+    unitSuffix: '%'
+    maxLevel: 10
+    baseCost: 30
+    costIncreasePerLevel: 35
+    bonusPerLevel: 8
   capacitySpec:
     type: 1
     displayNameVi: "S\u1EE9c ch\u1EE9a t\xFAi"

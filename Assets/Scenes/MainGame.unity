@@ -6590,17 +6590,18 @@ MonoBehaviour:
   spawnPoint: {fileID: 1566433076}
   meltingStationTarget: {fileID: 15670121}
   maxRobots: 5
-  robotBaseCost: 100
-  robotCostStep: 70
-  maxSpeedLevel: 4
-  speedBaseCost: 80
-  speedCostStep: 60
-  baseRobotSpeed: 5
-  speedBonusPerLevel: 1.2
-  baseRobotPower: 3.2
-  powerBonusPerLevel: 1.5
-  robotClearRadius: 1.6
+  robotCosts: 2c010000580200004c04000008070000f00a0000
+  maxSpeedLevel: 5
+  upgradeCosts: fa000000c2010000ee020000b004000008070000
+  baseRobotSpeed: 5.2
+  speedBonusPerLevel: 1.1
+  baseRobotPower: 3
+  powerBonusPerLevel: 1.4
+  robotClearRadius: 1.65
+  radiusBonusPerLevel: 0.35
   robotBagCapacity: 35
+  bagBonusPerLevel: 20
+  coinMultiplierPerLevel: 0.25
 --- !u!4 &1262742744
 Transform:
   m_ObjectHideFlags: 0
@@ -7961,7 +7962,7 @@ Transform:
   m_GameObject: {fileID: 1566433075}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 3.2, y: 0, z: 1.6}
+  m_LocalPosition: {x: 4.5, y: 0, z: 5.2}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -8649,6 +8650,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 65f46fb80f755af46870228269adbd35, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  toolCatalog:
+  - {fileID: 11400000, guid: 5b632d01de7bd97428045789b602dea8, type: 2}
+  - {fileID: 11400000, guid: 74ef32dc24593604782ab1a11d7ed0bb, type: 2}
+  - {fileID: 11400000, guid: 43e402a861fd37b4b8d0f6b7670c6933, type: 2}
+  - {fileID: 11400000, guid: d6b379f420047e246a2ea8ff3e07b213, type: 2}
+  - {fileID: 11400000, guid: e5cdb4500b0e2da4b94f66850795dac8, type: 2}
   bareHandsTool: {fileID: 11400000, guid: 5b632d01de7bd97428045789b602dea8, type: 2}
   snowShovelTool: {fileID: 11400000, guid: 74ef32dc24593604782ab1a11d7ed0bb, type: 2}
   snowBlowerTool: {fileID: 11400000, guid: d6b379f420047e246a2ea8ff3e07b213, type: 2}
@@ -8660,7 +8667,11 @@ MonoBehaviour:
   playerTemperature: {fileID: 468894579}
   robotSpawner: {fileID: 1262742743}
   snowPlowTruck: {fileID: 897182651}
+  heatBeaconPrefab: {fileID: 1542173277312654596, guid: 0dbe5d9da5012c640b0ea896432832b4, type: 3}
+  hudController: {fileID: 1511753619}
   truckUnlockCost: 260
+  maxHeatBeacons: 3
+  heatBeaconCosts: c800000090010000bc020000
 --- !u!4 &1849959626
 Transform:
   m_ObjectHideFlags: 0

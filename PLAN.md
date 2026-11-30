@@ -470,4 +470,31 @@ Assets/
   - [x] [UpgradePad.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/UpgradePad.cs) dùng `OnTriggerEnter`/`OnTriggerExit` kèm đếm collider; [GameManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/GameManager.cs) bỏ chọn EventSystem khi đóng UI để tránh kẹt chuột/phím và đồng bộ `CursorLockMode` liên tục.
   - [x] [HeavyIronDoorController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HeavyIronDoorController.cs) thêm debounce chống kẹt khi bấm `E` liên tục, tự đảo chiều mở nếu người chơi đứng kẹt dưới khe cửa, và gọi `Physics.SyncTransforms()`.
   - [x] Cân bằng [PlayerTemperature.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerTemperature.cs), [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs), [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) & [RobotSpawner.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/AI/RobotSpawner.cs) cho hành tinh `160m × 160m` (chạy khởi đầu `7.0 m/s`, túi `28`, nâng cấp tối đa `12` cấp).
-- [ ] **5. Người dùng bấm Play test bản Hành tinh Tuyết `160m × 160m`**
+- [x] **5. Người dùng bấm Play test bản Hành tinh Tuyết `160m × 160m`** *(Đã nâng cấp tiếp sang đợt Cân bằng Tay Không, Shop 3 Tab, Model Blender & Robot/Cột Sưởi bên dưới)*
+
+---
+
+### Cân Bằng Đào Tay Không, Shop Phân Mục 3 Tab & Bộ Model Dụng Cụ Blender *(Đã hoàn tất & kiểm thử Play Mode)*
+
+- [x] **Bước 0 — Checkpoint GitHub trước khi chỉnh sửa**
+  - [x] Commit và push lên `origin main` với message `"Checkpoint before Hand Digging Rebalance, Tabbed Shop UI and New Blender Tools"` (`84ae3fd`).
+- [x] **1. Cân bằng Tay Không & Lộ trình 5 Dụng cụ (`1–5`) + Chống hụt đỉnh lưới**
+  - [x] Cập nhật [ToolData.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/ToolData.cs), [ISnowClearer.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/ISnowClearer.cs), [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs) và [PlayerToolVisual.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerToolVisual.cs):
+    - `[1]` Tay không (`bare_hands`): bán kính `0.75m`, tốc độ `0.65`, tầm với `2.8m`, `falloffExponent = 2.4`, hạt bay thưa, động tác cào tay chậm.
+    - `[2]` Xẻng xúc tuyết (`snow_shovel`, `45 Xu`): `1.45m` / `2.0` / `3.5m`.
+    - `[3]` Bàn cào bản rộng (`wide_pusher`, `180 Xu`): `2.35m` / `3.8` / `4.0m`.
+    - `[4]` Máy thổi tuyết (`snow_blower`, `550 Xu`): `3.40m` / `7.0` / `4.8m` (thổi nón).
+    - `[5]` Súng khò nhiệt (`thermal_melter`, `1500 Xu`): `4.80m` / `13.0` / `6.0m` (thổi nón + ánh sáng/hơi nhiệt cam, vòng [ClearingRangeIndicator.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/ClearingRangeIndicator.cs) đổi màu cam).
+  - [x] Bổ sung `TryCarveSingleVertex` và cơ chế fallback đỉnh tuyết gần nhất trong [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs) để bán kính `0.75m` không bị lọt giữa các đỉnh lưới.
+  - [x] Đổi nâng cấp `Phạm vi phụ trợ` trong [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs) sang hệ số `+8%` mỗi cấp (tối đa `10` cấp) nhân trực tiếp vào dụng cụ đang cầm.
+- [x] **2. Tạo 7 Model Stylized Low-Poly bằng Blender 5.3**
+  - [x] Dựng, render kiểm tra 4 góc và xuất chuẩn `1 unit = 1m` (`Assets/Models/`): [WinterGlove.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/WinterGlove.fbx), [SnowShovel.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/SnowShovel.fbx), [WideSnowPusher.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/WideSnowPusher.fbx), [SnowBlower.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/SnowBlower.fbx), [ThermalMelter.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/ThermalMelter.fbx), [SnowBot.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/SnowBot.fbx) và [HeatBeacon.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/HeatBeacon.fbx).
+- [x] **3. Giao diện Shop 3 Tab Dark Frosted Glass (`UpgradePanelUI.cs`) & HUD**
+  - [x] Tái cấu trúc [UpgradePanelUI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/UpgradePanelUI.cs) trên [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab) thành 3 tab tách biệt: `DỤNG CỤ ĐÀO`, `NHÂN VẬT`, `TỰ ĐỘNG HÓA`, giữ nguyên [UpgradePad.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/UpgradePad.cs) đóng/mở sạch sẽ không khóa kẹt chuột.
+  - [x] Cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) hiển thị số `Cột sưởi [F]: còn sẵn / đã mua` tách dòng rõ ràng ở góc trên trái.
+- [x] **4. AI SnowBot nhẹ không phụ thuộc NavMesh & Cột Sưởi Di Động `[F]`**
+  - [x] Viết lại [SnowRobotAI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/AI/SnowRobotAI.cs) tự bám mặt tuyết `SnowGridManager` và tránh vùng `IndoorExclusionBounds` (không dùng `NavMeshAgent`); cập nhật [RobotSpawner.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/AI/RobotSpawner.cs) hỗ trợ tối đa `5` SnowBot và `5` cấp nâng cấp.
+  - [x] Tạo mới [HeatBeacon.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HeatBeacon.cs) + [HeatBeacon.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/World/HeatBeacon.prefab), tổng quát hóa [WarmZoneTrigger.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/WarmZoneTrigger.cs) và thêm logic mua/đặt phím `[F]` trong [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) (`+26%/s` hồi thân nhiệt trong bán kính `5m` ngoài trời).
+- [x] **5. Kiểm thử Play Mode & Kiểm tra hình ảnh thực tế (`0` lỗi Console)**
+  - [x] Đã kiểm chứng thành công Play Mode (tay không `0.75m` + chống hụt đỉnh lưới, chuyển đủ `5` dụng cụ + cộng dồn `+8%`, `3` tab Shop + đóng panel trên bệ vẫn khóa chuột, `2` SnowBot di chuyển an toàn ngoài nhà kho, `HeatBeacon` hồi thân nhiệt từ `40%` lên `100%`) và kiểm tra 6 ảnh chụp Game View trực tiếp.
+- [ ] **6. Người dùng bấm Play test trực tiếp trong Unity Editor**

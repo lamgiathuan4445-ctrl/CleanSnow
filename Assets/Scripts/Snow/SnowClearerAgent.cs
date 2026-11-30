@@ -19,7 +19,7 @@ namespace CleanSnow.Snow
         [Header("Mode & Raycast")]
         [SerializeField] private ClearingOriginMode originMode = ClearingOriginMode.CrosshairRaycast;
         [SerializeField] private Camera raycastCamera;
-        [SerializeField] private float reachDistance = 4.5f;
+        [SerializeField] private float reachDistance = 2.8f;
         [SerializeField] private LayerMask groundLayerMask = ~0;
         [SerializeField] private Vector3 transformOffset = Vector3.zero;
 
@@ -27,11 +27,14 @@ namespace CleanSnow.Snow
         [SerializeField] private Transform collectTarget;
         [SerializeField] private SnowContainer snowContainer;
         [SerializeField] private ClearingRangeIndicator rangeIndicator;
-        [SerializeField] private float clearingRadius = 1.4f;
-        [SerializeField] private float clearingPower = 1.8f;
+        [SerializeField] private float clearingRadius = 0.75f;
+        [SerializeField] private float clearingPower = 0.65f;
+        [SerializeField] private float falloffExponent = 2.4f;
         [SerializeField] private bool useConeClearing;
         [SerializeField] private float coneHalfAngleDegrees = 45f;
-        [SerializeField] private float flyEffectInterval = 0.08f;
+        [SerializeField] private float flyEffectInterval = 0.22f;
+        [SerializeField] private int burstParticleCount = 2;
+        [SerializeField] private string activeToolId = "bare_hands";
         [SerializeField] private bool emitPlayerFeedback = true;
         [SerializeField] private bool clearingEnabled = true;
 
@@ -51,6 +54,7 @@ namespace CleanSnow.Snow
         }
         public float ClearingRadius => clearingRadius;
         public float ClearingPower => clearingPower;
+        public float FalloffExponent => falloffExponent;
         public bool UseConeClearing => useConeClearing;
         public float ConeHalfAngleDegrees => coneHalfAngleDegrees;
         public Transform CollectTarget => collectTarget != null ? collectTarget : transform;
@@ -99,10 +103,28 @@ namespace CleanSnow.Snow
 
         public void SetToolProfile(float radius, float power, float reach, bool isCone)
         {
+            SetToolProfile(radius, power, reach, isCone, 1.5f, 0.09f, 5, activeToolId);
+        }
+
+        public void SetToolProfile(
+            float radius,
+            float power,
+            float reach,
+            bool isCone,
+            float falloffExp,
+            float flyInterval,
+            int burstCount,
+            string toolId)
+        {
             clearingRadius = Mathf.Max(0.2f, radius);
             clearingPower = Mathf.Max(0.1f, power);
-            reachDistance = Mathf.Max(2.0f, reach);
+            reachDistance = Mathf.Max(1.5f, reach);
             useConeClearing = isCone;
+            falloffExponent = Mathf.Clamp(falloffExp, 0.8f, 3.5f);
+            flyEffectInterval = Mathf.Max(0.04f, flyInterval);
+            burstParticleCount = Mathf.Max(1, burstCount);
+            if (!string.IsNullOrEmpty(toolId))
+                activeToolId = toolId;
 
             if (rangeIndicator != null)
                 rangeIndicator.SetRadius(clearingRadius);
@@ -165,12 +187,13 @@ namespace CleanSnow.Snow
             IsAimingAtSnow = grid.HasSnowForClearer(this);
 
             bool bagFull = snowContainer != null && snowContainer.IsFull;
+            bool isThermal = activeToolId == "thermal_melter";
             if (rangeIndicator != null)
             {
                 float surfaceY = Mathf.Max(ClearingOrigin.y, grid.GetSnowHeightAtWorldPos(ClearingOrigin));
                 Vector3 indicatorPos = new Vector3(ClearingOrigin.x, surfaceY, ClearingOrigin.z);
                 Vector3 surfaceNormal = grid.GetSnowNormalAtWorldPos(ClearingOrigin);
-                rangeIndicator.UpdatePose(indicatorPos, surfaceNormal, true, bagFull, useConeClearing);
+                rangeIndicator.UpdatePose(indicatorPos, surfaceNormal, true, bagFull, useConeClearing, isThermal);
             }
 
             if (!CanClearSnow || !IsAimingAtSnow)
@@ -211,7 +234,7 @@ namespace CleanSnow.Snow
                     if (SnowFlyEffectPool.Instance != null)
                     {
                         SnowFlyEffectPool.Instance.SpawnFlyChunk(hitSnowPos + Vector3.up * 0.14f, CollectTarget);
-                        SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, useConeClearing ? 7 : 4);
+                        SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, burstParticleCount);
                     }
                 }
             }

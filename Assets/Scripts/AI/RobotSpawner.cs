@@ -1,11 +1,11 @@
 using System.Collections.Generic;
+using CleanSnow.Snow;
 using UnityEngine;
-using UnityEngine.AI;
 
 namespace CleanSnow.AI
 {
     /// <summary>
-    /// Spawns and upgrades autonomous SnowRobots on the baked NavMesh.
+    /// Spawns and upgrades lightweight autonomous SnowBots outside the warehouse front entrance.
     /// </summary>
     public class RobotSpawner : MonoBehaviour
     {
@@ -16,23 +16,25 @@ namespace CleanSnow.AI
         [SerializeField] private Transform spawnPoint;
         [SerializeField] private Transform meltingStationTarget;
 
-        [Header("Economy & Limits")]
+        [Header("Economy & Limits (Tab 3 Automation)")]
         [SerializeField] private int maxRobots = 5;
-        [SerializeField] private int robotBaseCost = 100;
-        [SerializeField] private int robotCostStep = 70;
-        [SerializeField] private int maxSpeedLevel = 4;
-        [SerializeField] private int speedBaseCost = 80;
-        [SerializeField] private int speedCostStep = 60;
+        [SerializeField] private int[] robotCosts = { 300, 600, 1100, 1800, 2800 };
+        [SerializeField] private int maxSpeedLevel = 5;
+        [SerializeField] private int[] upgradeCosts = { 250, 450, 750, 1200, 1800 };
 
-        [Header("Robot Stats")]
-        [SerializeField] private float baseRobotSpeed = 5.0f;
-        [SerializeField] private float speedBonusPerLevel = 1.2f;
-        [SerializeField] private float baseRobotPower = 3.2f;
-        [SerializeField] private float powerBonusPerLevel = 1.5f;
-        [SerializeField] private float robotClearRadius = 1.6f;
+        [Header("Robot Stats & Upgrade Scaling")]
+        [SerializeField] private float baseRobotSpeed = 5.2f;
+        [SerializeField] private float speedBonusPerLevel = 1.1f;
+        [SerializeField] private float baseRobotPower = 3.0f;
+        [SerializeField] private float powerBonusPerLevel = 1.4f;
+        [SerializeField] private float robotClearRadius = 1.65f;
+        [SerializeField] private float radiusBonusPerLevel = 0.35f;
         [SerializeField] private float robotBagCapacity = 35f;
+        [SerializeField] private float bagBonusPerLevel = 20f;
+        [SerializeField] private float coinMultiplierPerLevel = 0.25f;
 
         private readonly List<SnowRobotAI> spawnedRobots = new List<SnowRobotAI>();
+        private static readonly float[] SpawnOffsetsX = { -2.8f, -1.4f, 0f, 1.4f, 2.8f };
 
         public int RobotCount => spawnedRobots.Count;
         public int MaxRobots => maxRobots;
@@ -52,16 +54,31 @@ namespace CleanSnow.AI
 
         public int GetNextRobotCost()
         {
-            return RobotCount >= maxRobots ? 0 : robotBaseCost + RobotCount * robotCostStep;
+            if (RobotCount >= maxRobots)
+                return 0;
+
+            if (robotCosts != null && RobotCount < robotCosts.Length)
+                return robotCosts[RobotCount];
+
+            return 300 + RobotCount * 450;
         }
 
         public int GetNextSpeedCost()
         {
-            return RobotSpeedLevel >= maxSpeedLevel ? 0 : speedBaseCost + RobotSpeedLevel * speedCostStep;
+            if (RobotSpeedLevel >= maxSpeedLevel)
+                return 0;
+
+            if (upgradeCosts != null && RobotSpeedLevel < upgradeCosts.Length)
+                return upgradeCosts[RobotSpeedLevel];
+
+            return 250 + RobotSpeedLevel * 300;
         }
 
         public float GetCurrentRobotSpeed() => baseRobotSpeed + RobotSpeedLevel * speedBonusPerLevel;
         public float GetCurrentRobotPower() => baseRobotPower + RobotSpeedLevel * powerBonusPerLevel;
+        public float GetCurrentRobotRadius() => robotClearRadius + RobotSpeedLevel * radiusBonusPerLevel;
+        public float GetCurrentRobotCapacity() => robotBagCapacity + RobotSpeedLevel * bagBonusPerLevel;
+        public float GetCurrentCoinMultiplier() => 1.0f + RobotSpeedLevel * coinMultiplierPerLevel;
 
         public SnowRobotAI SpawnOneRobot()
         {
@@ -69,11 +86,15 @@ namespace CleanSnow.AI
                 return null;
 
             int index = spawnedRobots.Count;
-            Vector3 desiredPos = spawnPoint != null ? spawnPoint.position : new Vector3(2.6f, 0f, -1.8f);
-            desiredPos += new Vector3((index % 2 == 0 ? -1f : 1f) * 0.9f * ((index / 2) + 1), 0f, (index / 2) * 1.1f);
+            Vector3 anchor = spawnPoint != null ? spawnPoint.position : new Vector3(0f, 0f, 4.2f);
+            float offsetX = SpawnOffsetsX[index % SpawnOffsetsX.Length];
+            Vector3 desiredPos = new Vector3(anchor.x + offsetX, 0f, Mathf.Max(4.0f, anchor.z));
 
-            if (NavMesh.SamplePosition(desiredPos, out NavMeshHit hit, 5f, NavMesh.AllAreas))
-                desiredPos = hit.position;
+            if (SnowGridManager.Instance != null)
+            {
+                desiredPos = SnowGridManager.Instance.ResolveOutOfIndoorExclusion(desiredPos, 0.9f);
+                desiredPos.y = Mathf.Max(0f, SnowGridManager.Instance.GetSupportYAtWorldPos(desiredPos, 0.24f));
+            }
 
             SnowRobotAI robot = Instantiate(robotPrefab, desiredPos, Quaternion.identity, transform);
             robot.name = $"SnowRobot_{index + 1}";
@@ -82,14 +103,15 @@ namespace CleanSnow.AI
                 index,
                 GetCurrentRobotSpeed(),
                 GetCurrentRobotPower(),
-                robotClearRadius,
-                robotBagCapacity);
+                GetCurrentRobotRadius(),
+                GetCurrentRobotCapacity(),
+                GetCurrentCoinMultiplier());
 
             spawnedRobots.Add(robot);
             return robot;
         }
 
-        public void IncrementSpeedLevel()
+        public void IncrementUpgradeLevel()
         {
             if (RobotSpeedLevel >= maxSpeedLevel)
                 return;
@@ -97,12 +119,17 @@ namespace CleanSnow.AI
             RobotSpeedLevel++;
             float spd = GetCurrentRobotSpeed();
             float pwr = GetCurrentRobotPower();
+            float rad = GetCurrentRobotRadius();
+            float cap = GetCurrentRobotCapacity();
+            float mult = GetCurrentCoinMultiplier();
 
             for (int i = 0; i < spawnedRobots.Count; i++)
             {
                 if (spawnedRobots[i] != null)
-                    spawnedRobots[i].UpdateUpgradedStats(spd, pwr);
+                    spawnedRobots[i].UpdateUpgradedStats(spd, pwr, rad, cap, mult);
             }
         }
+
+        public void IncrementSpeedLevel() => IncrementUpgradeLevel();
     }
 }

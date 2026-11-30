@@ -1,22 +1,27 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using CleanSnow.AI;
 using CleanSnow.Audio;
 using CleanSnow.Core;
 using CleanSnow.Player;
 using CleanSnow.Snow;
+using CleanSnow.UI;
 using CleanSnow.Vehicles;
 
 namespace CleanSnow.Upgrades
 {
     /// <summary>
-    /// Manages player Coins, tools, stat upgrades, autonomous Robots, and the Snow Plow Truck.
+    /// Manages player Coins, 5-tool catalog & hotkeys (1-5), percentage & stat upgrades,
+    /// autonomous SnowBots, Snow Plow Truck, and portable HeatBeacons ([F]).
     /// </summary>
     public class UpgradeManager : MonoBehaviour
     {
         public static UpgradeManager Instance { get; private set; }
 
-        [Header("Configs")]
+        [Header("5-Tool Catalog")]
+        [SerializeField] private ToolData[] toolCatalog;
         [SerializeField] private ToolData bareHandsTool;
         [SerializeField] private ToolData snowShovelTool;
         [SerializeField] private ToolData snowBlowerTool;
@@ -29,26 +34,39 @@ namespace CleanSnow.Upgrades
         [SerializeField] private PlayerToolVisual playerToolVisual;
         [SerializeField] private PlayerTemperature playerTemperature;
 
-        [Header("Stage 3 Automation & Vehicles")]
+        [Header("Automation, Vehicles & Heat Beacons")]
         [SerializeField] private RobotSpawner robotSpawner;
         [SerializeField] private SnowPlowTruck snowPlowTruck;
+        [SerializeField] private HeatBeacon heatBeaconPrefab;
+        [SerializeField] private HUDController hudController;
         [SerializeField] private int truckUnlockCost = 260;
+        [SerializeField] private int maxHeatBeacons = 3;
+        [SerializeField] private int[] heatBeaconCosts = { 200, 400, 700 };
+
+        private readonly HashSet<string> unlockedToolIds = new HashSet<string>();
+        private readonly List<HeatBeacon> placedBeacons = new List<HeatBeacon>();
 
         public int Coins { get; private set; }
-        public bool IsShovelUnlocked { get; private set; }
-        public bool IsBlowerUnlocked { get; private set; }
+        public int CurrentToolIndex { get; private set; }
+        public ToolData CurrentTool { get; private set; }
+        public ToolData SnowShovelTool => GetTool(1) ?? snowShovelTool;
+        public ToolData SnowBlowerTool => GetTool(3) ?? snowBlowerTool;
+        public bool IsShovelUnlocked => IsToolUnlocked("snow_shovel");
+        public bool IsBlowerUnlocked => IsToolUnlocked("snow_blower");
         public bool IsTruckUnlocked { get; private set; }
         public int TruckUnlockCost => truckUnlockCost;
         public RobotSpawner RobotSpawner => robotSpawner;
         public SnowPlowTruck SnowPlowTruck => snowPlowTruck;
-        public ToolData CurrentTool { get; private set; }
-        public ToolData SnowShovelTool => snowShovelTool;
-        public ToolData SnowBlowerTool => snowBlowerTool;
 
         public int RadiusLevel { get; private set; }
         public int CapacityLevel { get; private set; }
         public int SpeedLevel { get; private set; }
         public int ThermalSuitLevel { get; private set; }
+
+        public int HeatBeaconsPurchased { get; private set; }
+        public int HeatBeaconsPlaced => placedBeacons.Count;
+        public int HeatBeaconsAvailable => Mathf.Max(0, HeatBeaconsPurchased - HeatBeaconsPlaced);
+        public int MaxHeatBeacons => maxHeatBeacons;
 
         public event Action<int> OnCoinsChanged;
         public event Action OnUpgradesChanged;
@@ -62,14 +80,98 @@ namespace CleanSnow.Upgrades
             }
 
             Instance = this;
-            CurrentTool = bareHandsTool;
+            BuildToolCatalogFallback();
+
+            unlockedToolIds.Clear();
+            ToolData first = GetTool(0);
+            if (first != null)
+            {
+                unlockedToolIds.Add(first.toolId);
+                CurrentToolIndex = 0;
+                CurrentTool = first;
+            }
+            else
+            {
+                unlockedToolIds.Add("bare_hands");
+                CurrentToolIndex = 0;
+                CurrentTool = bareHandsTool;
+            }
         }
 
         private void Start()
         {
+            if (hudController == null)
+                hudController = FindFirstObjectByType<HUDController>();
+
             ApplyStatsToPlayer();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+        }
+
+        private void Update()
+        {
+            if (GameManager.Instance != null && GameManager.Instance.IsGameplayInputLocked)
+                return;
+
+            Keyboard kb = Keyboard.current;
+            if (kb == null)
+                return;
+
+            if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) TrySwitchToolByHotkey(0);
+            else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) TrySwitchToolByHotkey(1);
+            else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) TrySwitchToolByHotkey(2);
+            else if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) TrySwitchToolByHotkey(3);
+            else if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) TrySwitchToolByHotkey(4);
+
+            if (kb.fKey.wasPressedThisFrame)
+                TryPlaceHeatBeacon();
+        }
+
+        private void TrySwitchToolByHotkey(int index)
+        {
+            if (index < 0 || index >= GetToolCount())
+                return;
+
+            if (IsToolUnlocked(index))
+                EquipTool(index);
+        }
+
+        private void BuildToolCatalogFallback()
+        {
+            if (toolCatalog != null && toolCatalog.Length > 0)
+                return;
+
+            var list = new List<ToolData>();
+            if (bareHandsTool != null) list.Add(bareHandsTool);
+            if (snowShovelTool != null) list.Add(snowShovelTool);
+            if (snowBlowerTool != null) list.Add(snowBlowerTool);
+            toolCatalog = list.ToArray();
+        }
+
+        public int GetToolCount() => toolCatalog != null ? toolCatalog.Length : 0;
+
+        public ToolData GetTool(int index)
+        {
+            if (toolCatalog == null || index < 0 || index >= toolCatalog.Length)
+                return null;
+            return toolCatalog[index];
+        }
+
+        public bool IsToolUnlocked(int index)
+        {
+            ToolData tool = GetTool(index);
+            return tool != null && IsToolUnlocked(tool.toolId);
+        }
+
+        public bool IsToolUnlocked(string toolId)
+        {
+            return !string.IsNullOrEmpty(toolId) && unlockedToolIds.Contains(toolId);
+        }
+
+        public bool IsToolEquipped(int index)
+        {
+            ToolData tool = GetTool(index);
+            return tool != null && CurrentTool == tool;
         }
 
         public void AddCoins(int amount)
@@ -97,18 +199,22 @@ namespace CleanSnow.Upgrades
             return true;
         }
 
-        public bool TryUnlockShovel()
+        public bool TryBuyOrEquipTool(int index)
         {
-            if (IsShovelUnlocked || snowShovelTool == null)
+            ToolData tool = GetTool(index);
+            if (tool == null)
                 return false;
 
-            if (Coins < snowShovelTool.unlockCost)
+            if (IsToolUnlocked(tool.toolId))
+                return EquipTool(index);
+
+            if (Coins < tool.unlockCost)
                 return false;
 
-            Coins -= snowShovelTool.unlockCost;
-            IsShovelUnlocked = true;
-            if (!IsBlowerUnlocked)
-                CurrentTool = snowShovelTool;
+            Coins -= tool.unlockCost;
+            unlockedToolIds.Add(tool.toolId);
+            CurrentToolIndex = index;
+            CurrentTool = tool;
 
             ApplyStatsToPlayer();
             AudioManager.Instance?.PlayUpgradeBuy();
@@ -118,24 +224,37 @@ namespace CleanSnow.Upgrades
             return true;
         }
 
-        public bool TryUnlockBlower()
+        public bool EquipTool(int index)
         {
-            if (!IsShovelUnlocked || IsBlowerUnlocked || snowBlowerTool == null)
+            ToolData tool = GetTool(index);
+            if (tool == null || !IsToolUnlocked(tool.toolId))
                 return false;
 
-            if (Coins < snowBlowerTool.unlockCost)
-                return false;
+            if (CurrentTool == tool && CurrentToolIndex == index)
+                return true;
 
-            Coins -= snowBlowerTool.unlockCost;
-            IsBlowerUnlocked = true;
-            CurrentTool = snowBlowerTool;
+            CurrentToolIndex = index;
+            CurrentTool = tool;
 
             ApplyStatsToPlayer();
             AudioManager.Instance?.PlayUpgradeBuy();
-            FeedbackManager.Instance?.PlayToolUnlockFeedback();
-            OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
             return true;
+        }
+
+        public bool TryUnlockShovel() => TryBuyOrEquipTool(FindToolIndex("snow_shovel", 1));
+        public bool TryUnlockBlower() => TryBuyOrEquipTool(FindToolIndex("snow_blower", 3));
+
+        private int FindToolIndex(string toolId, int fallbackIndex)
+        {
+            int count = GetToolCount();
+            for (int i = 0; i < count; i++)
+            {
+                ToolData t = GetTool(i);
+                if (t != null && t.toolId == toolId)
+                    return i;
+            }
+            return fallbackIndex;
         }
 
         public bool TryBuyRobot()
@@ -168,9 +287,89 @@ namespace CleanSnow.Upgrades
                 return false;
 
             Coins -= cost;
-            robotSpawner.IncrementSpeedLevel();
+            robotSpawner.IncrementUpgradeLevel();
             AudioManager.Instance?.PlayUpgradeBuy();
             OnCoinsChanged?.Invoke(Coins);
+            OnUpgradesChanged?.Invoke();
+            return true;
+        }
+
+        public int GetNextHeatBeaconCost()
+        {
+            if (HeatBeaconsPurchased >= maxHeatBeacons)
+                return 0;
+
+            if (heatBeaconCosts != null && HeatBeaconsPurchased < heatBeaconCosts.Length)
+                return heatBeaconCosts[HeatBeaconsPurchased];
+
+            return 200 + HeatBeaconsPurchased * 220;
+        }
+
+        public bool TryBuyHeatBeacon()
+        {
+            if (HeatBeaconsPurchased >= maxHeatBeacons)
+                return false;
+
+            int cost = GetNextHeatBeaconCost();
+            if (Coins < cost)
+                return false;
+
+            Coins -= cost;
+            HeatBeaconsPurchased++;
+            AudioManager.Instance?.PlayUpgradeBuy();
+            FeedbackManager.Instance?.PlayToolUnlockFeedback();
+            OnCoinsChanged?.Invoke(Coins);
+            OnUpgradesChanged?.Invoke();
+            return true;
+        }
+
+        public bool TryPlaceHeatBeacon()
+        {
+            if (HeatBeaconsAvailable <= 0 || heatBeaconPrefab == null || playerController == null)
+                return false;
+
+            if (snowPlowTruck != null && snowPlowTruck.IsPlayerDriving)
+            {
+                hudController?.ShowEventBanner("Hãy xuống Xe ủi trước khi đặt Cột sưởi!", 2.5f);
+                return false;
+            }
+
+            Vector3 pPos = playerController.transform.position;
+            Vector3 forward = playerController.transform.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 spawnPos = pPos + forward * 1.8f;
+            SnowGridManager grid = SnowGridManager.Instance;
+            if (grid != null)
+            {
+                if (grid.IsPointInsideIndoorExclusion(pPos, 0.25f) || grid.IsPointInsideIndoorExclusion(spawnPos, 0.45f))
+                {
+                    hudController?.ShowEventBanner("Chỉ có thể đặt Cột sưởi ngoài bãi tuyết!", 2.5f);
+                    return false;
+                }
+
+                spawnPos = grid.ClampToPlayableBounds(spawnPos, 2.0f);
+                spawnPos.y = Mathf.Max(0f, grid.GetSupportYAtWorldPos(spawnPos, 0.12f));
+            }
+            else
+            {
+                spawnPos.y = 0f;
+            }
+
+            HeatBeacon beacon = Instantiate(heatBeaconPrefab, spawnPos, Quaternion.identity);
+            beacon.name = $"HeatBeacon_{placedBeacons.Count + 1}";
+            placedBeacons.Add(beacon);
+
+            Physics.SyncTransforms();
+            if (playerTemperature == null)
+                playerTemperature = playerController.GetComponent<PlayerTemperature>();
+            playerTemperature?.RefreshWarmZoneOverlap();
+
+            AudioManager.Instance?.PlayUpgradeBuy();
+            FeedbackManager.Instance?.PlayCameraShake(0.015f, 0.18f);
+            hudController?.ShowEventBanner($"Đã đặt Cột sưởi di động! (Còn sẵn: {HeatBeaconsAvailable})", 3.0f);
             OnUpgradesChanged?.Invoke();
             return true;
         }
@@ -255,16 +454,26 @@ namespace CleanSnow.Upgrades
             }
         }
 
+        public float GetRadiusMultiplier()
+        {
+            float pctPerLevel = config != null ? config.radiusSpec.bonusPerLevel * 0.01f : 0.08f;
+            return 1f + RadiusLevel * pctPerLevel;
+        }
+
         public float GetCurrentClearingRadius()
         {
-            float baseRadius = CurrentTool != null ? CurrentTool.baseRadius : 1.4f;
-            float bonus = config != null ? RadiusLevel * config.radiusSpec.bonusPerLevel : 0f;
-            return baseRadius + bonus;
+            float baseRadius = CurrentTool != null ? CurrentTool.baseRadius : 0.75f;
+            return baseRadius * GetRadiusMultiplier();
         }
 
         public float GetCurrentClearPower()
         {
-            return CurrentTool != null ? CurrentTool.baseClearSpeed : 1.8f;
+            return CurrentTool != null ? CurrentTool.baseClearSpeed : 0.65f;
+        }
+
+        public float GetCurrentReachDistance()
+        {
+            return CurrentTool != null ? CurrentTool.reachDistance : 2.8f;
         }
 
         public float GetCurrentBagCapacity()
@@ -295,9 +504,23 @@ namespace CleanSnow.Upgrades
 
             if (playerClearer != null)
             {
-                bool isCone = CurrentTool != null && CurrentTool.clearingShape == "Cone";
-                float reach = isCone ? 5.5f : 4.5f;
-                playerClearer.SetToolProfile(GetCurrentClearingRadius(), GetCurrentClearPower(), reach, isCone);
+                ToolData tool = CurrentTool;
+                bool isCone = tool != null && tool.clearingShape == "Cone";
+                float reach = tool != null ? tool.reachDistance : 2.8f;
+                float falloff = tool != null ? tool.falloffExponent : 2.4f;
+                float flyInterval = tool != null ? tool.flyEffectInterval : 0.22f;
+                int burstCount = tool != null ? tool.burstParticleCount : 2;
+                string toolId = tool != null ? tool.toolId : "bare_hands";
+
+                playerClearer.SetToolProfile(
+                    GetCurrentClearingRadius(),
+                    GetCurrentClearPower(),
+                    reach,
+                    isCone,
+                    falloff,
+                    flyInterval,
+                    burstCount,
+                    toolId);
             }
 
             if (playerSnowContainer != null)

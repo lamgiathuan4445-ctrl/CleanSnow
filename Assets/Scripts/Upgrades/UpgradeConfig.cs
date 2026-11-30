@@ -14,12 +14,12 @@ namespace CleanSnow.Upgrades
         public StatUpgradeSpec radiusSpec = new StatUpgradeSpec
         {
             type = StatUpgradeType.ClearingRadius,
-            displayNameVi = "Phạm vi xúc",
-            unitSuffix = "m",
-            maxLevel = 12,
-            baseCost = 20,
-            costIncreasePerLevel = 22,
-            bonusPerLevel = 0.45f
+            displayNameVi = "Phạm vi phụ trợ",
+            unitSuffix = "%",
+            maxLevel = 10,
+            baseCost = 30,
+            costIncreasePerLevel = 35,
+            bonusPerLevel = 8f
         };
 
         public StatUpgradeSpec capacitySpec = new StatUpgradeSpec

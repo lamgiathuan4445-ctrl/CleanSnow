@@ -14,7 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: snow_shovel
   displayNameVi: "X\u1EBBng x\xFAc tuy\u1EBFt"
-  baseRadius: 2.3
-  baseClearSpeed: 4.2
-  unlockCost: 40
+  baseRadius: 1.45
+  baseClearSpeed: 2
+  reachDistance: 3.5
+  falloffExponent: 1.6
+  flyEffectInterval: 0.12
+  burstParticleCount: 4
+  unlockCost: 45
   clearingShape: Circle

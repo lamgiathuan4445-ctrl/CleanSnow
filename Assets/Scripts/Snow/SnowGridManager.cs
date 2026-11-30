@@ -594,17 +594,83 @@ namespace CleanSnow.Snow
             return false;
         }
 
+        public bool IsPointInsideIndoorExclusion(Vector3 worldPos, float extraPadding = 0f)
+        {
+            if (indoorExclusionBoxes == null)
+                return false;
+
+            for (int i = 0; i < indoorExclusionBoxes.Length; i++)
+            {
+                ExclusionBox box = indoorExclusionBoxes[i];
+                float halfX = Mathf.Max(0f, box.size.x * 0.5f) + extraPadding;
+                float halfZ = Mathf.Max(0f, box.size.z * 0.5f) + extraPadding;
+                if (Mathf.Abs(worldPos.x - box.center.x) <= halfX &&
+                    Mathf.Abs(worldPos.z - box.center.z) <= halfZ)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public Vector3 ResolveOutOfIndoorExclusion(Vector3 worldPos, float extraPadding = 0.85f)
+        {
+            if (indoorExclusionBoxes == null)
+                return worldPos;
+
+            Vector3 result = worldPos;
+            for (int i = 0; i < indoorExclusionBoxes.Length; i++)
+            {
+                ExclusionBox box = indoorExclusionBoxes[i];
+                float halfX = Mathf.Max(0f, box.size.x * 0.5f) + extraPadding;
+                float halfZ = Mathf.Max(0f, box.size.z * 0.5f) + extraPadding;
+
+                float dx = result.x - box.center.x;
+                float dz = result.z - box.center.z;
+                float penX = halfX - Mathf.Abs(dx);
+                float penZ = halfZ - Mathf.Abs(dz);
+
+                if (penX > 0f && penZ > 0f)
+                {
+                    if (penX < penZ)
+                        result.x = box.center.x + (dx >= 0f ? halfX : -halfX);
+                    else
+                        result.z = box.center.z + (dz >= 0f ? halfZ : -halfZ);
+                }
+            }
+
+            return result;
+        }
+
+        public Vector3 ClampToPlayableBounds(Vector3 worldPos, float margin = 2.0f)
+        {
+            float minX = gridOriginWorld.x + margin;
+            float maxX = gridOriginWorld.x + mapSize - margin;
+            float minZ = gridOriginWorld.z + margin;
+            float maxZ = gridOriginWorld.z + mapSize - margin;
+            return new Vector3(
+                Mathf.Clamp(worldPos.x, minX, maxX),
+                worldPos.y,
+                Mathf.Clamp(worldPos.z, minZ, maxZ));
+        }
+
         public bool HasSnowForClearer(ISnowClearer clearer)
         {
             if (currentHeights == null || clearer == null || clearer.ClearingRadius <= 0f)
                 return false;
 
             float queryRadius = clearer.UseConeClearing ? clearer.ClearingRadius * 1.35f : clearer.ClearingRadius;
-            GetGridBounds(clearer.ClearingOrigin, queryRadius, out int minGx, out int maxGx, out int minGz, out int maxGz);
+            float searchRadius = Mathf.Max(queryRadius, vertexSpacing * 0.90f);
+            GetGridBounds(clearer.ClearingOrigin, searchRadius, out int minGx, out int maxGx, out int minGz, out int maxGz);
+
+            float minFallbackDistSq = searchRadius * searchRadius;
+            bool hasNearestFallback = false;
 
             for (int gz = minGz; gz <= maxGz; gz++)
             {
                 float wz = gridOriginWorld.z + gz * vertexSpacing;
+                float dz = wz - clearer.ClearingOrigin.z;
                 for (int gx = minGx; gx <= maxGx; gx++)
                 {
                     if (currentHeights[GridIndex(gx, gz)] <= clearedHeightThreshold)
@@ -613,10 +679,14 @@ namespace CleanSnow.Snow
                     float wx = gridOriginWorld.x + gx * vertexSpacing;
                     if (IsPointInsideClearerShape(wx, wz, clearer, out _))
                         return true;
+
+                    float dx = wx - clearer.ClearingOrigin.x;
+                    if (dx * dx + dz * dz <= minFallbackDistSq)
+                        hasNearestFallback = true;
                 }
             }
 
-            return false;
+            return hasNearestFallback && clearer.ClearingRadius < vertexSpacing * 1.5f;
         }
 
         public float ClearSnowInRadius(ISnowClearer clearer, float maxAllowedAmount, float deltaTime, out Vector3 lastHitWorldPos)
@@ -651,7 +721,8 @@ namespace CleanSnow.Snow
 
             Vector3 origin = clearer.ClearingOrigin;
             float queryRadius = clearer.UseConeClearing ? clearer.ClearingRadius * 1.35f : clearer.ClearingRadius;
-            GetGridBounds(origin, queryRadius, out int minGx, out int maxGx, out int minGz, out int maxGz);
+            float searchRadius = Mathf.Max(queryRadius, vertexSpacing * 0.90f);
+            GetGridBounds(origin, searchRadius, out int minGx, out int maxGx, out int minGz, out int maxGz);
 
             float cellArea = vertexSpacing * vertexSpacing;
             float snowFactor = cellArea * snowUnitsPerCubicMeter;
@@ -661,9 +732,14 @@ namespace CleanSnow.Snow
             Vector3 bestHitXZ = origin;
             float bestHitH = 0f;
 
+            int nearestGx = -1;
+            int nearestGz = -1;
+            float nearestDistSq = searchRadius * searchRadius;
+
             for (int gz = minGz; gz <= maxGz; gz++)
             {
                 float wz = gridOriginWorld.z + gz * vertexSpacing;
+                float dz = wz - origin.z;
                 for (int gx = minGx; gx <= maxGx; gx++)
                 {
                     if (totalCollected >= maxAllowedAmount)
@@ -675,55 +751,38 @@ namespace CleanSnow.Snow
                         continue;
 
                     float wx = gridOriginWorld.x + gx * vertexSpacing;
+                    float dx = wx - origin.x;
+                    float dSq = dx * dx + dz * dz;
+                    if (dSq < nearestDistSq)
+                    {
+                        nearestDistSq = dSq;
+                        nearestGx = gx;
+                        nearestGz = gz;
+                    }
+
                     if (!IsPointInsideClearerShape(wx, wz, clearer, out float shapeWeight))
                         continue;
 
-                    // Taller mountain snow carves faster vertically and awards richer weighted Coin yield.
-                    float heightDigBoost = 1.0f + Mathf.Clamp01((curH - 0.8f) / 4.5f) * 1.65f;
-                    float heightValueMult = 1.0f + Mathf.Clamp01((curH - 0.65f) / 5.0f) * 2.6f;
-
-                    float desiredDh = baseDepthCarve * shapeWeight * heightDigBoost;
-                    float maxPossibleDh = (maxAllowedAmount - totalCollected) / snowFactor;
-                    float actualDh = Mathf.Min(curH, Mathf.Min(desiredDh, maxPossibleDh));
-                    if (actualDh <= 0.0001f)
-                        continue;
-
-                    float initH = initialHeights[idx];
-                    float newH = curH - actualDh;
-                    float deltaSnowUnits;
-
-                    if (newH <= clearedHeightThreshold)
+                    if (TryCarveSingleVertex(
+                            gx, gz, idx, wx, wz, shapeWeight, baseDepthCarve, snowFactor, maxAllowedAmount,
+                            ref totalCollected, ref weightedSnowCollected, ref brokenLayerTier, ref bestHitH, ref bestHitXZ))
                     {
-                        deltaSnowUnits = curH * snowFactor;
-                        currentHeights[idx] = 0f;
-                        ActiveSnowVertexCount = Mathf.Max(0, ActiveSnowVertexCount - 1);
-
-                        if (initH >= 1.2f)
-                            brokenLayerTier = Mathf.Max(brokenLayerTier, 3);
-                        else if (initH >= 0.45f)
-                            brokenLayerTier = Mathf.Max(brokenLayerTier, 2);
+                        anyModified = true;
                     }
-                    else
-                    {
-                        deltaSnowUnits = actualDh * snowFactor;
-                        currentHeights[idx] = newH;
+                }
+            }
 
-                        if (initH >= 1.2f && curH > 0.8f && newH <= 0.8f)
-                            brokenLayerTier = Mathf.Max(brokenLayerTier, 3);
-                    }
-
-                    totalCollected += deltaSnowUnits;
-                    weightedSnowCollected += deltaSnowUnits * heightValueMult;
-                    RemainingSnow = Mathf.Max(0f, RemainingSnow - deltaSnowUnits);
+            // Anti-miss safeguard for small radii (such as BareHands 0.75m) landing between grid vertices.
+            if (!anyModified && nearestGx >= 0 && totalCollected < maxAllowedAmount)
+            {
+                int idx = GridIndex(nearestGx, nearestGz);
+                float wx = gridOriginWorld.x + nearestGx * vertexSpacing;
+                float wz = gridOriginWorld.z + nearestGz * vertexSpacing;
+                if (TryCarveSingleVertex(
+                        nearestGx, nearestGz, idx, wx, wz, 0.65f, baseDepthCarve, snowFactor, maxAllowedAmount,
+                        ref totalCollected, ref weightedSnowCollected, ref brokenLayerTier, ref bestHitH, ref bestHitXZ))
+                {
                     anyModified = true;
-
-                    if (curH > bestHitH)
-                    {
-                        bestHitH = curH;
-                        bestHitXZ = new Vector3(wx, newH, wz);
-                    }
-
-                    MarkVertexAndNeighborsDirty(gx, gz);
                 }
             }
 
@@ -742,6 +801,73 @@ namespace CleanSnow.Snow
             }
 
             return totalCollected;
+        }
+
+        private bool TryCarveSingleVertex(
+            int gx,
+            int gz,
+            int idx,
+            float wx,
+            float wz,
+            float shapeWeight,
+            float baseDepthCarve,
+            float snowFactor,
+            float maxAllowedAmount,
+            ref float totalCollected,
+            ref float weightedSnowCollected,
+            ref int brokenLayerTier,
+            ref float bestHitH,
+            ref Vector3 bestHitXZ)
+        {
+            float curH = currentHeights[idx];
+            if (curH <= clearedHeightThreshold)
+                return false;
+
+            float heightDigBoost = 1.0f + Mathf.Clamp01((curH - 0.8f) / 4.5f) * 1.65f;
+            float heightValueMult = 1.0f + Mathf.Clamp01((curH - 0.65f) / 5.0f) * 2.6f;
+
+            float desiredDh = baseDepthCarve * shapeWeight * heightDigBoost;
+            float maxPossibleDh = (maxAllowedAmount - totalCollected) / snowFactor;
+            float actualDh = Mathf.Min(curH, Mathf.Min(desiredDh, maxPossibleDh));
+            if (actualDh <= 0.0001f)
+                return false;
+
+            float initH = initialHeights[idx];
+            float newH = curH - actualDh;
+            float deltaSnowUnits;
+
+            if (newH <= clearedHeightThreshold)
+            {
+                deltaSnowUnits = curH * snowFactor;
+                currentHeights[idx] = 0f;
+                ActiveSnowVertexCount = Mathf.Max(0, ActiveSnowVertexCount - 1);
+
+                if (initH >= 1.2f)
+                    brokenLayerTier = Mathf.Max(brokenLayerTier, 3);
+                else if (initH >= 0.45f)
+                    brokenLayerTier = Mathf.Max(brokenLayerTier, 2);
+            }
+            else
+            {
+                deltaSnowUnits = actualDh * snowFactor;
+                currentHeights[idx] = newH;
+
+                if (initH >= 1.2f && curH > 0.8f && newH <= 0.8f)
+                    brokenLayerTier = Mathf.Max(brokenLayerTier, 3);
+            }
+
+            totalCollected += deltaSnowUnits;
+            weightedSnowCollected += deltaSnowUnits * heightValueMult;
+            RemainingSnow = Mathf.Max(0f, RemainingSnow - deltaSnowUnits);
+
+            if (curH > bestHitH)
+            {
+                bestHitH = curH;
+                bestHitXZ = new Vector3(wx, newH, wz);
+            }
+
+            MarkVertexAndNeighborsDirty(gx, gz);
+            return true;
         }
 
         /// <summary>
@@ -952,7 +1078,8 @@ namespace CleanSnow.Snow
                 }
 
                 float t = Mathf.Sqrt(distSq) / Mathf.Max(0.01f, r);
-                falloffWeight = Mathf.Max(0.18f, Mathf.Pow(1f - t * t, 1.35f));
+                float exp = Mathf.Clamp(clearer.FalloffExponent, 0.8f, 3.5f);
+                falloffWeight = Mathf.Max(0.14f, Mathf.Pow(1f - t * t, exp));
                 return true;
             }
 
@@ -960,7 +1087,8 @@ namespace CleanSnow.Snow
             if (distSq <= coreR * coreR)
             {
                 float t = Mathf.Sqrt(distSq) / Mathf.Max(0.01f, coreR);
-                falloffWeight = Mathf.Max(0.25f, Mathf.Pow(1f - t * t, 1.2f));
+                float exp = Mathf.Clamp(clearer.FalloffExponent, 0.8f, 3.5f);
+                falloffWeight = Mathf.Max(0.22f, Mathf.Pow(1f - t * t, exp));
                 return true;
             }
 
