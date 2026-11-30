@@ -14,6 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: wide_pusher
   displayNameVi: "B\xE0n c\xE0o b\u1EA3n r\u1ED9ng"
+  descriptionVi: "L\u01B0\u1EE1i c\xE0o b\u1EA3n r\u1ED9ng 2.35m \u0111\u1EA9y tuy\u1EBFt
+    nhanh g\u1EA5p \u0111\xF4i x\u1EBBng th\u01B0\u1EDDng (t\u1EA7m v\u1EDBi 4.0m)."
+  icon: {fileID: 21300000, guid: 53c073cab998e214ca0b57b90b79d613, type: 3}
   baseRadius: 2.35
   baseClearSpeed: 3.8
   reachDistance: 4

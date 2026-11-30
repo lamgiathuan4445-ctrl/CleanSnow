@@ -12,6 +12,17 @@ using CleanSnow.Vehicles;
 
 namespace CleanSnow.Upgrades
 {
+    public enum ShopActionResult
+    {
+        Success,
+        Equipped,
+        LockedPrerequisite,
+        InsufficientCoins,
+        MaxLevel,
+        ComingSoon,
+        Unavailable
+    }
+
     /// <summary>
     /// Manages player Coins, 5-tool catalog & hotkeys (1-5), percentage & stat upgrades,
     /// autonomous SnowBots, Snow Plow Truck, and portable HeatBeacons ([F]).
@@ -57,7 +68,9 @@ namespace CleanSnow.Upgrades
         public int TruckUnlockCost => truckUnlockCost;
         public RobotSpawner RobotSpawner => robotSpawner;
         public SnowPlowTruck SnowPlowTruck => snowPlowTruck;
+        public SnowContainer PlayerSnowContainer => playerSnowContainer;
 
+        public int DigPowerLevel { get; private set; }
         public int RadiusLevel { get; private set; }
         public int CapacityLevel { get; private set; }
         public int SpeedLevel { get; private set; }
@@ -174,6 +187,38 @@ namespace CleanSnow.Upgrades
             return tool != null && CurrentTool == tool;
         }
 
+        public bool IsToolPrereqMet(int index)
+        {
+            return index <= 0 || IsToolUnlocked(index - 1);
+        }
+
+        public int EstimateBagSellCoins()
+        {
+            if (playerSnowContainer == null || playerSnowContainer.IsEmpty)
+                return 0;
+
+            return Mathf.Max(1, Mathf.RoundToInt(playerSnowContainer.CurrentSnow * 2f));
+        }
+
+        public int SellAllPlayerSnow()
+        {
+            if (playerSnowContainer == null || playerSnowContainer.IsEmpty)
+                return 0;
+
+            float withdrawn = playerSnowContainer.WithdrawSnowWithValue(playerSnowContainer.CurrentSnow, out float weightedValue);
+            if (withdrawn <= 0f)
+                return 0;
+
+            int earned = weightedValue > 0.001f ? Mathf.Max(1, Mathf.FloorToInt(weightedValue * 2f + 0.5f)) : 0;
+            if (earned > 0)
+            {
+                AddCoins(earned);
+                AudioManager.Instance?.PlayCoinDeposit();
+            }
+
+            return earned;
+        }
+
         public void AddCoins(int amount)
         {
             if (amount <= 0)
@@ -199,17 +244,35 @@ namespace CleanSnow.Upgrades
             return true;
         }
 
-        public bool TryBuyOrEquipTool(int index)
+        public bool TryBuyOrEquipTool(int index) => TryBuyOrEquipTool(index, out _);
+
+        public bool TryBuyOrEquipTool(int index, out ShopActionResult result)
         {
             ToolData tool = GetTool(index);
             if (tool == null)
+            {
+                result = ShopActionResult.Unavailable;
                 return false;
+            }
 
             if (IsToolUnlocked(tool.toolId))
-                return EquipTool(index);
+            {
+                bool equipped = EquipTool(index);
+                result = equipped ? ShopActionResult.Equipped : ShopActionResult.Unavailable;
+                return equipped;
+            }
+
+            if (!IsToolPrereqMet(index))
+            {
+                result = ShopActionResult.LockedPrerequisite;
+                return false;
+            }
 
             if (Coins < tool.unlockCost)
+            {
+                result = ShopActionResult.InsufficientCoins;
                 return false;
+            }
 
             Coins -= tool.unlockCost;
             unlockedToolIds.Add(tool.toolId);
@@ -221,6 +284,7 @@ namespace CleanSnow.Upgrades
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+            result = ShopActionResult.Success;
             return true;
         }
 
@@ -257,40 +321,79 @@ namespace CleanSnow.Upgrades
             return fallbackIndex;
         }
 
-        public bool TryBuyRobot()
+        public bool TryBuyRobot() => TryBuyRobot(out _);
+
+        public bool TryBuyRobot(out ShopActionResult result)
         {
-            if (robotSpawner == null || robotSpawner.RobotCount >= robotSpawner.MaxRobots)
+            if (robotSpawner == null)
+            {
+                result = ShopActionResult.Unavailable;
                 return false;
+            }
+
+            if (robotSpawner.RobotCount >= robotSpawner.MaxRobots)
+            {
+                result = ShopActionResult.MaxLevel;
+                return false;
+            }
 
             int cost = robotSpawner.GetNextRobotCost();
             if (Coins < cost)
+            {
+                result = ShopActionResult.InsufficientCoins;
                 return false;
+            }
 
             if (robotSpawner.SpawnOneRobot() == null)
+            {
+                result = ShopActionResult.Unavailable;
                 return false;
+            }
 
             Coins -= cost;
             AudioManager.Instance?.PlayUpgradeBuy();
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+            result = ShopActionResult.Success;
             return true;
         }
 
-        public bool TryUpgradeRobotSpeed()
+        public bool TryUpgradeRobotSpeed() => TryUpgradeRobotSpeed(out _);
+
+        public bool TryUpgradeRobotSpeed(out ShopActionResult result)
         {
-            if (robotSpawner == null || robotSpawner.RobotSpeedLevel >= robotSpawner.MaxSpeedLevel)
+            if (robotSpawner == null)
+            {
+                result = ShopActionResult.Unavailable;
                 return false;
+            }
+
+            if (robotSpawner.RobotCount <= 0)
+            {
+                result = ShopActionResult.LockedPrerequisite;
+                return false;
+            }
+
+            if (robotSpawner.RobotSpeedLevel >= robotSpawner.MaxSpeedLevel)
+            {
+                result = ShopActionResult.MaxLevel;
+                return false;
+            }
 
             int cost = robotSpawner.GetNextSpeedCost();
             if (Coins < cost)
+            {
+                result = ShopActionResult.InsufficientCoins;
                 return false;
+            }
 
             Coins -= cost;
             robotSpawner.IncrementUpgradeLevel();
             AudioManager.Instance?.PlayUpgradeBuy();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+            result = ShopActionResult.Success;
             return true;
         }
 
@@ -305,14 +408,22 @@ namespace CleanSnow.Upgrades
             return 200 + HeatBeaconsPurchased * 220;
         }
 
-        public bool TryBuyHeatBeacon()
+        public bool TryBuyHeatBeacon() => TryBuyHeatBeacon(out _);
+
+        public bool TryBuyHeatBeacon(out ShopActionResult result)
         {
             if (HeatBeaconsPurchased >= maxHeatBeacons)
+            {
+                result = ShopActionResult.MaxLevel;
                 return false;
+            }
 
             int cost = GetNextHeatBeaconCost();
             if (Coins < cost)
+            {
+                result = ShopActionResult.InsufficientCoins;
                 return false;
+            }
 
             Coins -= cost;
             HeatBeaconsPurchased++;
@@ -320,6 +431,7 @@ namespace CleanSnow.Upgrades
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+            result = ShopActionResult.Success;
             return true;
         }
 
@@ -374,13 +486,27 @@ namespace CleanSnow.Upgrades
             return true;
         }
 
-        public bool TryUnlockTruck()
+        public bool TryUnlockTruck() => TryUnlockTruck(out _);
+
+        public bool TryUnlockTruck(out ShopActionResult result)
         {
-            if (IsTruckUnlocked || snowPlowTruck == null)
+            if (snowPlowTruck == null)
+            {
+                result = ShopActionResult.Unavailable;
                 return false;
+            }
+
+            if (IsTruckUnlocked)
+            {
+                result = ShopActionResult.MaxLevel;
+                return false;
+            }
 
             if (Coins < truckUnlockCost)
+            {
+                result = ShopActionResult.InsufficientCoins;
                 return false;
+            }
 
             Coins -= truckUnlockCost;
             IsTruckUnlocked = true;
@@ -389,23 +515,35 @@ namespace CleanSnow.Upgrades
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+            result = ShopActionResult.Success;
             return true;
         }
 
-        public bool TryUpgradeStat(StatUpgradeType type)
+        public bool TryUpgradeStat(StatUpgradeType type) => TryUpgradeStat(type, out _);
+
+        public bool TryUpgradeStat(StatUpgradeType type, out ShopActionResult result)
         {
             StatUpgradeSpec spec = GetSpec(type);
             int level = GetStatLevel(type);
             if (level >= spec.maxLevel)
+            {
+                result = ShopActionResult.MaxLevel;
                 return false;
+            }
 
             int cost = spec.GetCostForLevel(level);
             if (Coins < cost)
+            {
+                result = ShopActionResult.InsufficientCoins;
                 return false;
+            }
 
             Coins -= cost;
             switch (type)
             {
+                case StatUpgradeType.DigPower:
+                    DigPowerLevel++;
+                    break;
                 case StatUpgradeType.ClearingRadius:
                     RadiusLevel++;
                     break;
@@ -424,6 +562,7 @@ namespace CleanSnow.Upgrades
             AudioManager.Instance?.PlayUpgradeBuy();
             OnCoinsChanged?.Invoke(Coins);
             OnUpgradesChanged?.Invoke();
+            result = ShopActionResult.Success;
             return true;
         }
 
@@ -431,6 +570,7 @@ namespace CleanSnow.Upgrades
         {
             switch (type)
             {
+                case StatUpgradeType.DigPower: return DigPowerLevel;
                 case StatUpgradeType.ClearingRadius: return RadiusLevel;
                 case StatUpgradeType.BagCapacity: return CapacityLevel;
                 case StatUpgradeType.MoveSpeed: return SpeedLevel;
@@ -446,6 +586,7 @@ namespace CleanSnow.Upgrades
 
             switch (type)
             {
+                case StatUpgradeType.DigPower: return config.digPowerSpec;
                 case StatUpgradeType.ClearingRadius: return config.radiusSpec;
                 case StatUpgradeType.BagCapacity: return config.capacitySpec;
                 case StatUpgradeType.MoveSpeed: return config.speedSpec;
@@ -454,9 +595,15 @@ namespace CleanSnow.Upgrades
             }
         }
 
+        public float GetDigPowerMultiplier()
+        {
+            float pctPerLevel = config != null ? config.digPowerSpec.bonusPerLevel * 0.01f : 0.15f;
+            return 1f + DigPowerLevel * pctPerLevel;
+        }
+
         public float GetRadiusMultiplier()
         {
-            float pctPerLevel = config != null ? config.radiusSpec.bonusPerLevel * 0.01f : 0.08f;
+            float pctPerLevel = config != null ? config.radiusSpec.bonusPerLevel * 0.01f : 0.10f;
             return 1f + RadiusLevel * pctPerLevel;
         }
 
@@ -468,7 +615,8 @@ namespace CleanSnow.Upgrades
 
         public float GetCurrentClearPower()
         {
-            return CurrentTool != null ? CurrentTool.baseClearSpeed : 0.65f;
+            float basePower = CurrentTool != null ? CurrentTool.baseClearSpeed : 0.65f;
+            return basePower * GetDigPowerMultiplier();
         }
 
         public float GetCurrentReachDistance()

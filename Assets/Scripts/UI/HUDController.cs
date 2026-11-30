@@ -211,6 +211,24 @@ namespace CleanSnow.UI
             }
         }
 
+        public void SetShopOpenMode(bool shopOpen)
+        {
+            Transform rootT = transform;
+            Transform totalProgress = rootT.Find("TotalProgressPanel");
+            if (totalProgress != null)
+                totalProgress.gameObject.SetActive(!shopOpen);
+
+            Transform controlsHint = rootT.Find("ControlsHintPanel");
+            if (controlsHint != null)
+                controlsHint.gameObject.SetActive(!shopOpen);
+
+            if (openUpgradeButton != null)
+                openUpgradeButton.gameObject.SetActive(!shopOpen);
+
+            if (missionText != null && missionText.transform.parent != null && missionText.transform.parent != rootT)
+                missionText.transform.parent.gameObject.SetActive(!shopOpen);
+        }
+
         public void SetInteractPrompt(bool visible, string text)
         {
             if (interactPromptObject != null)

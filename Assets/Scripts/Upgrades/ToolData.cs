@@ -10,6 +10,8 @@ namespace CleanSnow.Upgrades
     {
         public string toolId = "bare_hands";
         public string displayNameVi = "Tay không";
+        [TextArea(2, 3)] public string descriptionVi = string.Empty;
+        public Sprite icon;
         public float baseRadius = 0.75f;
         public float baseClearSpeed = 0.65f;
         public float reachDistance = 2.8f;

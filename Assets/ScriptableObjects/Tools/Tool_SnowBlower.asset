@@ -14,6 +14,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: snow_blower
   displayNameVi: "M\xE1y th\u1ED5i tuy\u1EBFt"
+  descriptionVi: "Phun lu\u1ED3ng gi\xF3 th\u1ED5i n\xF3n c\u1EF1c m\u1EA1nh r\u1ED9ng
+    3.40m (t\u1EA7m v\u1EDBi 4.8m), ph\xE1 s\u01B0\u1EDDn \u0111\u1ED3i nhanh."
+  icon: {fileID: 21300000, guid: 25b83a56187cc934e94c2cbc4cbf4809, type: 3}
   baseRadius: 3.4
   baseClearSpeed: 7
   reachDistance: 4.8

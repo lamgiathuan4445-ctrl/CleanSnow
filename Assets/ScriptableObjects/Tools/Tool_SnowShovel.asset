@@ -14,6 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: snow_shovel
   displayNameVi: "X\u1EBBng x\xFAc tuy\u1EBFt"
+  descriptionVi: "T\u0103ng b\xE1n k\xEDnh \u0111\xE0o l\xEAn 1.45m v\xE0 t\u1ED1c
+    \u0111\u1ED9 \u0111\xE0o g\u1EA5p 3 l\u1EA7n tay kh\xF4ng (t\u1EA7m v\u1EDBi
+    3.5m)."
+  icon: {fileID: 21300000, guid: 4e5e9b26301440e4bb502d958bdf2020, type: 3}
   baseRadius: 1.45
   baseClearSpeed: 2
   reachDistance: 3.5

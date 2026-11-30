@@ -1,156 +1,241 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using CleanSnow.AI;
 using CleanSnow.Core;
+using CleanSnow.Snow;
 using CleanSnow.Upgrades;
 
 namespace CleanSnow.UI
 {
     /// <summary>
-    /// Dark Frosted Glass 3-Tab Upgrade Shop UI:
-    /// Tab 0: Tools (5-tier equip/unlock), Tab 1: Character Stats, Tab 2: Automation & Heat Beacons.
+    /// Tactile Card Shop UI anchored on the right side of the screen (5 stacked sections + comic speech bubble).
+    /// Tab 0: Digging Tools (5), Tab 1: Character Upgrades (5), Tab 2: Automation & Station Gear (6).
     /// </summary>
     public class UpgradePanelUI : MonoBehaviour
     {
-        [Serializable]
-        public struct ToolRowWidgets
+        private struct CardViewModel
         {
-            public Button actionButton;
-            public TMP_Text nameText;
-            public TMP_Text statsText;
-            public TMP_Text buttonLabelText;
-            public Image buttonBgImage;
+            public string id;
+            public string title;
+            public string description;
+            public Sprite icon;
+            public string badge;
+            public int filledPips;
+            public int maxPips;
+            public string buttonText;
+            public ShopItemCard.ButtonVisualState buttonState;
+            public bool canAutoRecommend;
+            public int recommendCost;
+            public Func<ShopActionResult> onAction;
         }
 
-        [Serializable]
-        public struct StatRowWidgets
-        {
-            public StatUpgradeType type;
-            public Button actionButton;
-            public TMP_Text titleText;
-            public TMP_Text detailText;
-            public TMP_Text priceText;
-            public Slider levelSlider;
-        }
-
-        [Header("Root & Header")]
+        [Header("Root & Layout")]
         [SerializeField] private GameObject panelRoot;
+        [SerializeField] private RectTransform shopFrame;
         [SerializeField] private TMP_Text currentCoinsText;
+        [SerializeField] private RectTransform coinPillTransform;
         [SerializeField] private Button closeButton;
 
-        [Header("Tab Buttons & Content Containers")]
+        [Header("Quick-Sell Bag Strip")]
+        [SerializeField] private TMP_Text bagStatusText;
+        [SerializeField] private TMP_Text bagHintText;
+        [SerializeField] private Button sellAllButton;
+        [SerializeField] private Image sellAllButtonBg;
+        [SerializeField] private TMP_Text sellAllLabelText;
+
+        [Header("Tabs")]
         [SerializeField] private Button tabToolsButton;
-        [SerializeField] private Button tabCharacterButton;
+        [SerializeField] private Button tabUpgradesButton;
         [SerializeField] private Button tabAutomationButton;
         [SerializeField] private Image tabToolsBg;
-        [SerializeField] private Image tabCharacterBg;
+        [SerializeField] private Image tabUpgradesBg;
         [SerializeField] private Image tabAutomationBg;
-        [SerializeField] private GameObject contentTools;
-        [SerializeField] private GameObject contentCharacter;
-        [SerializeField] private GameObject contentAutomation;
+        [SerializeField] private Sprite tabActiveSprite;
+        [SerializeField] private Sprite tabInactiveSprite;
+        [SerializeField] private Sprite sellReadySprite;
+        [SerializeField] private Sprite sellEmptySprite;
 
-        [Header("Tab 1: Digging Tools (5 Tiers)")]
-        [SerializeField] private ToolRowWidgets[] toolRows;
+        [Header("3-Column Card Grid")]
+        [SerializeField] private ScrollRect gridScrollRect;
+        [SerializeField] private ShopItemCard[] cardPool;
 
-        [Header("Tab 2: Character & Thermal Suit")]
-        [SerializeField] private StatRowWidgets[] statRows;
+        [Header("Footer Description Bar")]
+        [SerializeField] private Image footerIconImage;
+        [SerializeField] private TMP_Text footerTitleText;
+        [SerializeField] private TMP_Text footerDescText;
 
-        [Header("Tab 3: Automation & Portable Heater")]
-        [SerializeField] private Button robotButton;
-        [SerializeField] private TMP_Text robotTitleText;
-        [SerializeField] private TMP_Text robotDescText;
-        [SerializeField] private TMP_Text robotPriceText;
-        [SerializeField] private Slider robotSlider;
+        [Header("Comic Speech Bubble")]
+        [SerializeField] private RectTransform speechBubbleRoot;
+        [SerializeField] private TMP_Text speechBubbleText;
 
-        [SerializeField] private Button robotUpgradeButton;
-        [SerializeField] private TMP_Text robotUpgradeTitleText;
-        [SerializeField] private TMP_Text robotUpgradeDescText;
-        [SerializeField] private TMP_Text robotUpgradePriceText;
-        [SerializeField] private Slider robotUpgradeSlider;
+        [Header("Stat & Automation Icons")]
+        [SerializeField] private Sprite iconDigPower;
+        [SerializeField] private Sprite iconClearingRadius;
+        [SerializeField] private Sprite iconBagCapacity;
+        [SerializeField] private Sprite iconMoveSpeed;
+        [SerializeField] private Sprite iconThermalSuit;
+        [SerializeField] private Sprite iconSnowBot;
+        [SerializeField] private Sprite iconRobotUpgrade;
+        [SerializeField] private Sprite iconHeatBeacon;
+        [SerializeField] private Sprite iconSnowTruck;
+        [SerializeField] private Sprite iconComingSoon;
 
-        [SerializeField] private Button heatBeaconButton;
-        [SerializeField] private TMP_Text heatBeaconTitleText;
-        [SerializeField] private TMP_Text heatBeaconDescText;
-        [SerializeField] private TMP_Text heatBeaconPriceText;
-        [SerializeField] private Slider heatBeaconSlider;
-
+        private readonly List<CardViewModel> activeModels = new List<CardViewModel>(8);
         private int activeTabIndex;
+        private string lastHoveredItemId;
+        private float bubbleTimer;
+        private float bubbleAnimTimer;
+        private int funnyLineIndex;
 
-        private static readonly Color TabActiveColor = new Color(0.008f, 0.518f, 0.780f, 1f);
-        private static readonly Color TabInactiveColor = new Color(0.118f, 0.161f, 0.231f, 0.92f);
-        private static readonly Color BtnEquippedColor = new Color(0.063f, 0.725f, 0.506f, 0.95f);
-        private static readonly Color BtnEquipReadyColor = new Color(0.024f, 0.714f, 0.831f, 1f);
-        private static readonly Color BtnBuyReadyColor = new Color(0.086f, 0.639f, 0.290f, 1f);
-        private static readonly Color BtnDisabledColor = new Color(0.200f, 0.255f, 0.333f, 0.90f);
+        private const float BubbleVisibleDuration = 2.0f;
+
+        private static readonly Color ColorNavy = new Color(0.106f, 0.231f, 0.435f, 1f);
+        private static readonly Color ColorMutedText = new Color(0.35f, 0.43f, 0.54f, 1f);
+
+        private static readonly string[] PoorFunnyLines =
+        {
+            "Chưa đủ tiền rồi, ra xúc thêm tuyết nhé!",
+            "Ví đang mỏng lắm, ghé lò tan tuyết kiếm thêm Xu nào!",
+            "Còn thiếu một chút Xu nữa thôi, cố lên!"
+        };
+
+        private static readonly string[] LockedFunnyLines =
+        {
+            "Cần mở khóa món cấp trước đã!",
+            "Hãy sở hữu trang bị bậc trước để mở món này!",
+            "Chưa đủ điều kiện mở khóa rồi!"
+        };
 
         private void Awake()
         {
             if (closeButton != null)
+            {
+                closeButton.onClick.RemoveAllListeners();
                 closeButton.onClick.AddListener(() => GameManager.Instance?.CloseUpgradePanel());
+            }
 
-            if (tabToolsButton != null) tabToolsButton.onClick.AddListener(() => SelectTab(0));
-            if (tabCharacterButton != null) tabCharacterButton.onClick.AddListener(() => SelectTab(1));
-            if (tabAutomationButton != null) tabAutomationButton.onClick.AddListener(() => SelectTab(2));
-
-            if (toolRows != null)
+            if (sellAllButton != null)
             {
-                for (int i = 0; i < toolRows.Length; i++)
+                sellAllButton.onClick.RemoveAllListeners();
+                sellAllButton.onClick.AddListener(OnClickSellAll);
+            }
+
+            if (tabToolsButton != null)
+            {
+                tabToolsButton.onClick.RemoveAllListeners();
+                tabToolsButton.onClick.AddListener(() => SelectTab(0));
+            }
+            if (tabUpgradesButton != null)
+            {
+                tabUpgradesButton.onClick.RemoveAllListeners();
+                tabUpgradesButton.onClick.AddListener(() => SelectTab(1));
+            }
+            if (tabAutomationButton != null)
+            {
+                tabAutomationButton.onClick.RemoveAllListeners();
+                tabAutomationButton.onClick.AddListener(() => SelectTab(2));
+            }
+
+            if (cardPool != null)
+            {
+                for (int i = 0; i < cardPool.Length; i++)
                 {
-                    int idx = i;
-                    if (toolRows[i].actionButton != null)
-                        toolRows[i].actionButton.onClick.AddListener(() => OnClickToolRow(idx));
+                    if (cardPool[i] == null) continue;
+                    cardPool[i].OnHovered += HandleCardHovered;
+                    cardPool[i].OnClicked += HandleCardClicked;
                 }
             }
 
-            if (statRows != null)
-            {
-                for (int i = 0; i < statRows.Length; i++)
-                {
-                    StatUpgradeType t = statRows[i].type;
-                    Button b = statRows[i].actionButton;
-                    if (b != null)
-                        b.onClick.AddListener(() => OnClickUpgradeStat(t, b));
-                }
-            }
-
-            if (robotButton != null) robotButton.onClick.AddListener(OnClickBuyRobot);
-            if (robotUpgradeButton != null) robotUpgradeButton.onClick.AddListener(OnClickUpgradeRobot);
-            if (heatBeaconButton != null) heatBeaconButton.onClick.AddListener(OnClickBuyHeatBeacon);
+            if (speechBubbleRoot != null)
+                speechBubbleRoot.gameObject.SetActive(false);
 
             ApplyTabVisualState();
         }
 
         private void OnEnable()
         {
-            SubscribeUpgradeEvents();
+            SubscribeEvents();
         }
 
         private void Start()
         {
-            SubscribeUpgradeEvents();
+            SubscribeEvents();
             RefreshUI();
         }
 
         private void OnDisable()
         {
-            if (UpgradeManager.Instance != null)
+            UnsubscribeEvents();
+        }
+
+        private void Update()
+        {
+            if (speechBubbleRoot == null || !speechBubbleRoot.gameObject.activeSelf)
+                return;
+
+            float dt = Time.unscaledDeltaTime;
+            bubbleTimer -= dt;
+
+            if (bubbleAnimTimer > 0f)
             {
-                UpgradeManager.Instance.OnCoinsChanged -= HandleCoinsChanged;
-                UpgradeManager.Instance.OnUpgradesChanged -= RefreshUI;
+                bubbleAnimTimer = Mathf.Max(0f, bubbleAnimTimer - dt);
+                float t = 1f - (bubbleAnimTimer / 0.18f);
+                float scale = Mathf.LerpUnclamped(0.72f, 1.0f, 1f + Mathf.Sin(t * Mathf.PI) * 0.14f * (1f - t));
+                speechBubbleRoot.localScale = new Vector3(scale, scale, 1f);
+            }
+            else
+            {
+                speechBubbleRoot.localScale = Vector3.one;
+            }
+
+            if (bubbleTimer <= 0f)
+                speechBubbleRoot.gameObject.SetActive(false);
+        }
+
+        private void SubscribeEvents()
+        {
+            UpgradeManager mgr = UpgradeManager.Instance;
+            if (mgr == null)
+                return;
+
+            mgr.OnCoinsChanged -= HandleCoinsOrBagChanged;
+            mgr.OnCoinsChanged += HandleCoinsOrBagChanged;
+            mgr.OnUpgradesChanged -= RefreshUI;
+            mgr.OnUpgradesChanged += RefreshUI;
+
+            if (mgr.PlayerSnowContainer != null)
+            {
+                mgr.PlayerSnowContainer.OnSnowChanged -= HandleSnowBagChanged;
+                mgr.PlayerSnowContainer.OnSnowChanged += HandleSnowBagChanged;
             }
         }
 
-        private void SubscribeUpgradeEvents()
+        private void UnsubscribeEvents()
         {
-            if (UpgradeManager.Instance == null)
+            UpgradeManager mgr = UpgradeManager.Instance;
+            if (mgr == null)
                 return;
 
-            UpgradeManager.Instance.OnCoinsChanged -= HandleCoinsChanged;
-            UpgradeManager.Instance.OnCoinsChanged += HandleCoinsChanged;
-            UpgradeManager.Instance.OnUpgradesChanged -= RefreshUI;
-            UpgradeManager.Instance.OnUpgradesChanged += RefreshUI;
+            mgr.OnCoinsChanged -= HandleCoinsOrBagChanged;
+            mgr.OnUpgradesChanged -= RefreshUI;
+
+            if (mgr.PlayerSnowContainer != null)
+                mgr.PlayerSnowContainer.OnSnowChanged -= HandleSnowBagChanged;
+        }
+
+        private void HandleCoinsOrBagChanged(int _)
+        {
+            if (panelRoot != null && panelRoot.activeSelf)
+                RefreshUI();
+        }
+
+        private void HandleSnowBagChanged(float _cur, float _max)
+        {
+            if (panelRoot != null && panelRoot.activeSelf)
+                RefreshQuickSellStrip(UpgradeManager.Instance);
         }
 
         public void SetVisible(bool visible)
@@ -158,8 +243,16 @@ namespace CleanSnow.UI
             if (panelRoot != null)
                 panelRoot.SetActive(visible);
 
+            HUDController hud = GetComponentInParent<HUDController>();
+            if (hud != null)
+                hud.SetShopOpenMode(visible);
+
             if (visible)
             {
+                SubscribeEvents();
+                if (speechBubbleRoot != null)
+                    speechBubbleRoot.gameObject.SetActive(false);
+                bubbleTimer = 0f;
                 ApplyTabVisualState();
                 RefreshUI();
             }
@@ -167,66 +260,67 @@ namespace CleanSnow.UI
 
         public void SelectTab(int tabIndex)
         {
-            activeTabIndex = Mathf.Clamp(tabIndex, 0, 2);
+            int next = Mathf.Clamp(tabIndex, 0, 2);
+            if (next != activeTabIndex)
+                lastHoveredItemId = null;
+
+            if (cardPool != null)
+            {
+                for (int i = 0; i < cardPool.Length; i++)
+                    cardPool[i]?.ResetHoverState();
+            }
+
+            activeTabIndex = next;
+            if (gridScrollRect != null)
+                gridScrollRect.verticalNormalizedPosition = 1f;
+
             ApplyTabVisualState();
             RefreshUI();
         }
 
         private void ApplyTabVisualState()
         {
-            if (contentTools != null) contentTools.SetActive(activeTabIndex == 0);
-            if (contentCharacter != null) contentCharacter.SetActive(activeTabIndex == 1);
-            if (contentAutomation != null) contentAutomation.SetActive(activeTabIndex == 2);
-
-            if (tabToolsBg != null) tabToolsBg.color = activeTabIndex == 0 ? TabActiveColor : TabInactiveColor;
-            if (tabCharacterBg != null) tabCharacterBg.color = activeTabIndex == 1 ? TabActiveColor : TabInactiveColor;
-            if (tabAutomationBg != null) tabAutomationBg.color = activeTabIndex == 2 ? TabActiveColor : TabInactiveColor;
+            SetTabVisual(tabToolsBg, tabToolsButton, activeTabIndex == 0);
+            SetTabVisual(tabUpgradesBg, tabUpgradesButton, activeTabIndex == 1);
+            SetTabVisual(tabAutomationBg, tabAutomationButton, activeTabIndex == 2);
         }
 
-        private void HandleCoinsChanged(int _)
+        private void SetTabVisual(Image bg, Button btn, bool active)
         {
-            if (panelRoot != null && panelRoot.activeSelf)
-                RefreshUI();
-        }
-
-        private void OnClickToolRow(int index)
-        {
-            if (UpgradeManager.Instance != null && UpgradeManager.Instance.TryBuyOrEquipTool(index))
+            if (bg != null)
             {
-                Button btn = toolRows != null && index < toolRows.Length ? toolRows[index].actionButton : null;
-                PulsePurchase(btn);
+                bg.sprite = active ? tabActiveSprite : tabInactiveSprite;
+                bg.color = Color.white;
+            }
+
+            if (btn != null)
+            {
+                TMP_Text label = btn.GetComponentInChildren<TMP_Text>(true);
+                if (label != null)
+                    label.color = ColorNavy;
             }
         }
 
-        private void OnClickUpgradeStat(StatUpgradeType type, Button sourceButton)
+        private void OnClickSellAll()
         {
-            if (UpgradeManager.Instance != null && UpgradeManager.Instance.TryUpgradeStat(type))
-                PulsePurchase(sourceButton);
-        }
+            UpgradeManager mgr = UpgradeManager.Instance;
+            if (mgr == null)
+                return;
 
-        private void OnClickBuyRobot()
-        {
-            if (UpgradeManager.Instance != null && UpgradeManager.Instance.TryBuyRobot())
-                PulsePurchase(robotButton);
-        }
-
-        private void OnClickUpgradeRobot()
-        {
-            if (UpgradeManager.Instance != null && UpgradeManager.Instance.TryUpgradeRobotSpeed())
-                PulsePurchase(robotUpgradeButton);
-        }
-
-        private void OnClickBuyHeatBeacon()
-        {
-            if (UpgradeManager.Instance != null && UpgradeManager.Instance.TryBuyHeatBeacon())
-                PulsePurchase(heatBeaconButton);
-        }
-
-        private void PulsePurchase(Button btn)
-        {
-            RefreshUI();
-            if (btn != null) FeedbackManager.Instance?.PunchScale(btn.transform, 1.08f, 0.14f);
-            if (currentCoinsText != null) FeedbackManager.Instance?.PunchScale(currentCoinsText.transform, 1.12f, 0.16f);
+            int earned = mgr.SellAllPlayerSnow();
+            if (earned > 0)
+            {
+                RefreshUI();
+                if (coinPillTransform != null)
+                    FeedbackManager.Instance?.PunchScale(coinPillTransform, 1.12f, 0.16f);
+                if (sellAllButton != null)
+                    FeedbackManager.Instance?.PunchScale(sellAllButton.transform, 1.07f, 0.14f);
+                ShowSpeechBubble($"Tuyệt vời! Đã bán sạch túi tuyết nhận +{earned:N0}$!");
+            }
+            else
+            {
+                ShowSpeechBubble("Túi đang trống, hãy ra ngoài xúc thêm tuyết nhé!");
+            }
         }
 
         public void RefreshUI()
@@ -236,183 +330,574 @@ namespace CleanSnow.UI
                 return;
 
             if (currentCoinsText != null)
-                currentCoinsText.text = $"Số dư hiện tại: {mgr.Coins} Xu";
+                currentCoinsText.text = $"${mgr.Coins:N0}";
 
-            RefreshToolsTab(mgr);
-            RefreshCharacterTab(mgr);
-            RefreshAutomationTab(mgr);
+            RefreshQuickSellStrip(mgr);
+            BuildActiveTabModels(mgr);
+            AssignRecommendedBadge();
+            BindCards();
+            RefreshFooterFallback();
         }
 
-        private void RefreshToolsTab(UpgradeManager mgr)
+        private void RefreshQuickSellStrip(UpgradeManager mgr)
         {
-            if (toolRows == null)
+            if (mgr == null)
                 return;
 
-            for (int i = 0; i < toolRows.Length; i++)
+            SnowContainer bag = mgr.PlayerSnowContainer;
+            float cur = bag != null ? bag.CurrentSnow : 0f;
+            float max = bag != null ? bag.MaxCapacity : 28f;
+            bool hasSnow = cur > 0.05f;
+            int estCoins = mgr.EstimateBagSellCoins();
+
+            if (bagStatusText != null)
+                bagStatusText.text = $"TÚI TUYẾT: {Mathf.FloorToInt(cur)} / {Mathf.RoundToInt(max)}";
+
+            if (bagHintText != null)
+                bagHintText.text = hasSnow
+                    ? $"Quy đổi thành ~${estCoins:N0} ngay tại trạm để nâng cấp"
+                    : "Túi đang trống — Ra ngoài xúc tuyết để kiếm Xu!";
+
+            if (sellAllButtonBg != null)
             {
-                ToolRowWidgets row = toolRows[i];
-                ToolData tool = mgr.GetTool(i);
-                if (tool == null)
-                    continue;
+                sellAllButtonBg.sprite = hasSnow ? sellReadySprite : sellEmptySprite;
+                sellAllButtonBg.color = hasSnow ? Color.white : new Color(0.86f, 0.89f, 0.93f, 0.88f);
+            }
 
-                bool unlocked = mgr.IsToolUnlocked(i);
-                bool equipped = mgr.IsToolEquipped(i);
-
-                if (row.nameText != null)
-                    row.nameText.text = $"[{i + 1}] {tool.displayNameVi}";
-
-                if (row.statsText != null)
-                {
-                    float effectiveRadius = tool.baseRadius * mgr.GetRadiusMultiplier();
-                    string shapeHint = tool.clearingShape == "Cone" ? " • Thổi nón" : "";
-                    row.statsText.text = $"Bán kính: {effectiveRadius:F2}m  •  Tốc độ: {tool.baseClearSpeed:F2}  •  Tầm với: {tool.reachDistance:F1}m{shapeHint}";
-                }
-
-                if (row.buttonLabelText != null)
-                {
-                    if (equipped) row.buttonLabelText.text = "Đang dùng";
-                    else if (unlocked) row.buttonLabelText.text = "Trang bị";
-                    else row.buttonLabelText.text = $"Mua • {tool.unlockCost} Xu";
-                }
-
-                bool canInteract = unlocked ? !equipped : mgr.Coins >= tool.unlockCost;
-                if (row.actionButton != null)
-                    row.actionButton.interactable = canInteract;
-
-                if (row.buttonBgImage != null)
-                {
-                    if (equipped) row.buttonBgImage.color = BtnEquippedColor;
-                    else if (unlocked) row.buttonBgImage.color = BtnEquipReadyColor;
-                    else row.buttonBgImage.color = mgr.Coins >= tool.unlockCost ? BtnBuyReadyColor : BtnDisabledColor;
-                }
+            if (sellAllLabelText != null)
+            {
+                sellAllLabelText.text = hasSnow ? $"BÁN TẤT CẢ (+${estCoins:N0})" : "BÁN TẤT CẢ";
+                sellAllLabelText.color = hasSnow ? ColorNavy : ColorMutedText;
             }
         }
 
-        private void RefreshCharacterTab(UpgradeManager mgr)
+        private void BuildActiveTabModels(UpgradeManager mgr)
         {
-            if (statRows == null)
-                return;
+            activeModels.Clear();
 
-            for (int i = 0; i < statRows.Length; i++)
+            if (activeTabIndex == 0)
+                BuildToolsModels(mgr);
+            else if (activeTabIndex == 1)
+                BuildCharacterUpgradeModels(mgr);
+            else
+                BuildAutomationModels(mgr);
+        }
+
+        private void BuildToolsModels(UpgradeManager mgr)
+        {
+            int count = mgr.GetToolCount();
+            for (int i = 0; i < count; i++)
             {
-                StatRowWidgets row = statRows[i];
-                StatUpgradeSpec spec = mgr.GetSpec(row.type);
-                int level = mgr.GetStatLevel(row.type);
+                int index = i;
+                ToolData tool = mgr.GetTool(index);
+                if (tool == null) continue;
+
+                bool unlocked = mgr.IsToolUnlocked(index);
+                bool equipped = mgr.IsToolEquipped(index);
+                bool prereqMet = mgr.IsToolPrereqMet(index);
+                float effectiveRadius = tool.baseRadius * mgr.GetRadiusMultiplier();
+                float effectivePower = tool.baseClearSpeed * mgr.GetDigPowerMultiplier();
+
+                string desc = !string.IsNullOrEmpty(tool.descriptionVi)
+                    ? $"{tool.displayNameVi}: {tool.descriptionVi}"
+                    : $"{tool.displayNameVi}: Bán kính {effectiveRadius:F2}m • Lực đào {effectivePower:F2} • Tầm với {tool.reachDistance:F1}m.";
+
+                string btnText;
+                ShopItemCard.ButtonVisualState state;
+                string badge = null;
+
+                if (equipped)
+                {
+                    btnText = "ĐANG DÙNG";
+                    state = ShopItemCard.ButtonVisualState.Equipped;
+                    badge = "ĐANG DÙNG";
+                }
+                else if (unlocked)
+                {
+                    btnText = "TRANG BỊ";
+                    state = ShopItemCard.ButtonVisualState.EquipReady;
+                }
+                else if (!prereqMet)
+                {
+                    btnText = "ĐÃ KHÓA";
+                    state = ShopItemCard.ButtonVisualState.Locked;
+                    ToolData prev = mgr.GetTool(index - 1);
+                    if (prev != null)
+                        desc = $"{tool.displayNameVi}: Mở khóa {prev.displayNameVi} trước để sử dụng công cụ này.";
+                }
+                else
+                {
+                    btnText = $"${tool.unlockCost:N0}";
+                    state = mgr.Coins >= tool.unlockCost
+                        ? ShopItemCard.ButtonVisualState.Affordable
+                        : ShopItemCard.ButtonVisualState.Unaffordable;
+                }
+
+                activeModels.Add(new CardViewModel
+                {
+                    id = $"tool_{tool.toolId}",
+                    title = tool.displayNameVi,
+                    description = desc,
+                    icon = tool.icon,
+                    badge = badge,
+                    filledPips = unlocked ? 1 : 0,
+                    maxPips = 1,
+                    buttonText = btnText,
+                    buttonState = state,
+                    canAutoRecommend = !unlocked && prereqMet,
+                    recommendCost = tool.unlockCost,
+                    onAction = () =>
+                    {
+                        mgr.TryBuyOrEquipTool(index, out ShopActionResult res);
+                        return res;
+                    }
+                });
+            }
+        }
+
+        private void BuildCharacterUpgradeModels(UpgradeManager mgr)
+        {
+            var specs = new[]
+            {
+                (StatUpgradeType.DigPower, "stat_dig_power", iconDigPower),
+                (StatUpgradeType.ClearingRadius, "stat_radius", iconClearingRadius),
+                (StatUpgradeType.BagCapacity, "stat_bag", iconBagCapacity),
+                (StatUpgradeType.MoveSpeed, "stat_speed", iconMoveSpeed),
+                (StatUpgradeType.ThermalSuit, "stat_thermal", iconThermalSuit)
+            };
+
+            for (int i = 0; i < specs.Length; i++)
+            {
+                StatUpgradeType type = specs[i].Item1;
+                string cardId = specs[i].Item2;
+                Sprite icon = specs[i].Item3;
+
+                StatUpgradeSpec spec = mgr.GetSpec(type);
+                int level = mgr.GetStatLevel(type);
                 bool isMax = level >= spec.maxLevel;
                 int cost = spec.GetCostForLevel(level);
 
-                if (row.titleText != null)
-                    row.titleText.text = $"{spec.displayNameVi}  (Lv {level} / {spec.maxLevel})";
+                string btnText = isMax ? "TỐI ĐA" : $"${cost:N0}";
+                ShopItemCard.ButtonVisualState state = isMax
+                    ? ShopItemCard.ButtonVisualState.Maxed
+                    : (mgr.Coins >= cost ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable);
 
-                if (row.detailText != null)
-                    row.detailText.text = BuildStatComparisonText(mgr, row.type, spec, level, isMax);
-
-                if (row.priceText != null)
-                    row.priceText.text = isMax ? "TỐI ĐA" : $"Nâng • {cost} Xu";
-
-                if (row.levelSlider != null)
-                    row.levelSlider.value = spec.maxLevel > 0 ? (float)level / spec.maxLevel : 1f;
-
-                if (row.actionButton != null)
-                    row.actionButton.interactable = !isMax && mgr.Coins >= cost;
+                activeModels.Add(new CardViewModel
+                {
+                    id = cardId,
+                    title = spec.displayNameVi,
+                    description = BuildStatFooterDescription(mgr, type, spec, level, isMax),
+                    icon = icon,
+                    badge = null,
+                    filledPips = level,
+                    maxPips = spec.maxLevel,
+                    buttonText = btnText,
+                    buttonState = state,
+                    canAutoRecommend = !isMax,
+                    recommendCost = cost,
+                    onAction = () =>
+                    {
+                        mgr.TryUpgradeStat(type, out ShopActionResult res);
+                        return res;
+                    }
+                });
             }
         }
 
-        private string BuildStatComparisonText(UpgradeManager mgr, StatUpgradeType type, StatUpgradeSpec spec, int level, bool isMax)
+        private string BuildStatFooterDescription(UpgradeManager mgr, StatUpgradeType type, StatUpgradeSpec spec, int level, bool isMax)
         {
+            string lvTag = $"Cấp {level}/{spec.maxLevel}";
             switch (type)
             {
-                case StatUpgradeType.BagCapacity:
+                case StatUpgradeType.DigPower:
                 {
-                    float cur = mgr.GetCurrentBagCapacity();
-                    float next = cur + spec.bonusPerLevel;
-                    return isMax ? $"Dung tích túi: {cur:F0} (Tối đa)" : $"Dung tích túi: {cur:F0} -> {next:F0}";
+                    int curPct = Mathf.RoundToInt(level * spec.bonusPerLevel);
+                    int nextPct = Mathf.RoundToInt((level + 1) * spec.bonusPerLevel);
+                    return isMax
+                        ? $"Lực & Tốc độ đào ({lvTag}): Đã đạt +{curPct}% tốc độ phá tuyết tối đa."
+                        : $"Lực & Tốc độ đào ({lvTag}): Tăng +{curPct}% -> +{nextPct}% tốc độ cào/thổi mọi dụng cụ.";
                 }
                 case StatUpgradeType.ClearingRadius:
                 {
                     int curPct = Mathf.RoundToInt(level * spec.bonusPerLevel);
                     int nextPct = Mathf.RoundToInt((level + 1) * spec.bonusPerLevel);
-                    return isMax ? $"Cộng thêm bán kính: +{curPct}% (Tối đa)" : $"Cộng thêm bán kính: +{curPct}% -> +{nextPct}%";
+                    return isMax
+                        ? $"Phạm vi phụ trợ ({lvTag}): Cộng +{curPct}% bán kính đào tối đa."
+                        : $"Phạm vi phụ trợ ({lvTag}): Cộng thêm +{curPct}% -> +{nextPct}% bán kính quét cho mọi dụng cụ.";
+                }
+                case StatUpgradeType.BagCapacity:
+                {
+                    float cur = mgr.GetCurrentBagCapacity();
+                    float next = cur + spec.bonusPerLevel;
+                    return isMax
+                        ? $"Sức chứa túi ({lvTag}): Mang tối đa {cur:F0} tuyết mỗi chuyến."
+                        : $"Sức chứa túi ({lvTag}): Nâng từ {cur:F0} -> {next:F0} đơn vị tuyết mỗi lượt ra sân.";
                 }
                 case StatUpgradeType.MoveSpeed:
                 {
                     float cur = mgr.GetCurrentMoveSpeed();
                     float next = cur + spec.bonusPerLevel;
-                    return isMax ? $"Tốc độ chạy: {cur:F1} m/s (Tối đa)" : $"Tốc độ chạy: {cur:F1} -> {next:F1} m/s";
+                    return isMax
+                        ? $"Tốc độ chạy ({lvTag}): Đạt {cur:F1} m/s trên mặt tuyết."
+                        : $"Tốc độ chạy ({lvTag}): Tăng từ {cur:F1} -> {next:F1} m/s để di chuyển nhanh ngoài trời.";
                 }
                 case StatUpgradeType.ThermalSuit:
                 {
                     float curResist = (1f - mgr.GetColdDrainMultiplier()) * 100f;
                     float factor = Mathf.Clamp(1f - spec.bonusPerLevel * 0.01f, 0.5f, 0.99f);
                     float nextResist = (1f - Mathf.Pow(factor, level + 1)) * 100f;
-                    return isMax ? $"Kháng lạnh ngoài trời: {curResist:F0}% (Tối đa)" : $"Kháng lạnh ngoài trời: {curResist:F0}% -> {nextResist:F0}%";
+                    return isMax
+                        ? $"Áo giữ nhiệt ({lvTag}): Giảm {curResist:F0}% tốc độ mất thân nhiệt ngoài trời."
+                        : $"Áo giữ nhiệt ({lvTag}): Kháng lạnh ngoài trời {curResist:F0}% -> {nextResist:F0}%, ở ngoài lâu hơn.";
                 }
                 default:
-                    return string.Empty;
+                    return spec.displayNameVi;
             }
         }
 
-        private void RefreshAutomationTab(UpgradeManager mgr)
+        private void BuildAutomationModels(UpgradeManager mgr)
         {
             RobotSpawner spawner = mgr.RobotSpawner;
-            if (spawner != null)
+            int botCount = spawner != null ? spawner.RobotCount : 0;
+            int maxBots = spawner != null ? spawner.MaxRobots : 5;
+            bool isMaxBots = botCount >= maxBots;
+            int botCost = spawner != null ? spawner.GetNextRobotCost() : 300;
+
+            activeModels.Add(new CardViewModel
             {
-                bool isMaxRobots = spawner.RobotCount >= spawner.MaxRobots;
-                int robotCost = spawner.GetNextRobotCost();
+                id = "auto_snowbot",
+                title = "Robot SnowBot",
+                description = isMaxBots
+                    ? $"Robot SnowBot ({botCount}/{maxBots}): Đã hoạt động hết công suất ngoài sân tuyết."
+                    : $"Robot SnowBot ({botCount}/{maxBots}): Tự động chạy tìm tuyết, ủi sạch & mang về đổi Xu.",
+                icon = iconSnowBot,
+                badge = null,
+                filledPips = botCount,
+                maxPips = maxBots,
+                buttonText = isMaxBots ? "TỐI ĐA" : $"${botCost:N0}",
+                buttonState = isMaxBots
+                    ? ShopItemCard.ButtonVisualState.Maxed
+                    : (mgr.Coins >= botCost ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable),
+                canAutoRecommend = !isMaxBots,
+                recommendCost = botCost,
+                onAction = () =>
+                {
+                    mgr.TryBuyRobot(out ShopActionResult res);
+                    return res;
+                }
+            });
 
-                if (robotTitleText != null)
-                    robotTitleText.text = $"Robot Dọn Tuyết SnowBot  ({spawner.RobotCount} / {spawner.MaxRobots})";
+            int upgLvl = spawner != null ? spawner.RobotSpeedLevel : 0;
+            int maxUpg = spawner != null ? spawner.MaxSpeedLevel : 5;
+            bool isMaxUpg = upgLvl >= maxUpg;
+            int upgCost = spawner != null ? spawner.GetNextSpeedCost() : 250;
+            bool hasAnyBot = botCount > 0;
 
-                if (robotDescText != null)
-                    robotDescText.text = isMaxRobots
-                        ? "Đã đạt số lượng Robot tối đa ngoài sân tuyết"
-                        : "Tự động tìm tuyết, cày ủi & mang về đổi Xu liên tục";
-
-                if (robotPriceText != null)
-                    robotPriceText.text = isMaxRobots ? "TỐI ĐA" : $"Mua • {robotCost} Xu";
-
-                if (robotSlider != null)
-                    robotSlider.value = spawner.MaxRobots > 0 ? (float)spawner.RobotCount / spawner.MaxRobots : 1f;
-
-                if (robotButton != null)
-                    robotButton.interactable = !isMaxRobots && mgr.Coins >= robotCost;
-
-                bool isMaxUpg = spawner.RobotSpeedLevel >= spawner.MaxSpeedLevel;
-                int upgCost = spawner.GetNextSpeedCost();
-
-                if (robotUpgradeTitleText != null)
-                    robotUpgradeTitleText.text = $"Nâng cấp Robot  (Cấp {spawner.RobotSpeedLevel} / {spawner.MaxSpeedLevel})";
-
-                if (robotUpgradeDescText != null)
-                    robotUpgradeDescText.text = $"Chạy {spawner.GetCurrentRobotSpeed():F1}m/s • Rộng {spawner.GetCurrentRobotRadius():F2}m • Khoang {spawner.GetCurrentRobotCapacity():F0} • Xu x{spawner.GetCurrentCoinMultiplier():F2}";
-
-                if (robotUpgradePriceText != null)
-                    robotUpgradePriceText.text = isMaxUpg ? "TỐI ĐA" : $"Nâng • {upgCost} Xu";
-
-                if (robotUpgradeSlider != null)
-                    robotUpgradeSlider.value = spawner.MaxSpeedLevel > 0 ? (float)spawner.RobotSpeedLevel / spawner.MaxSpeedLevel : 1f;
-
-                if (robotUpgradeButton != null)
-                    robotUpgradeButton.interactable = !isMaxUpg && mgr.Coins >= upgCost;
+            ShopItemCard.ButtonVisualState upgState;
+            string upgBtnText;
+            if (!hasAnyBot)
+            {
+                upgState = ShopItemCard.ButtonVisualState.Locked;
+                upgBtnText = "ĐÃ KHÓA";
+            }
+            else if (isMaxUpg)
+            {
+                upgState = ShopItemCard.ButtonVisualState.Maxed;
+                upgBtnText = "TỐI ĐA";
+            }
+            else
+            {
+                upgState = mgr.Coins >= upgCost ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable;
+                upgBtnText = $"${upgCost:N0}";
             }
 
-            bool isMaxBeacons = mgr.HeatBeaconsPurchased >= mgr.MaxHeatBeacons;
+            string upgDesc = !hasAnyBot
+                ? "Nâng cấp Robot: Cần mua ít nhất 1 Robot SnowBot trước khi nâng cấp."
+                : $"Nâng cấp Robot (Cấp {upgLvl}/{maxUpg}): Chạy {spawner.GetCurrentRobotSpeed():F1}m/s • Rộng {spawner.GetCurrentRobotRadius():F2}m • Khoang {spawner.GetCurrentRobotCapacity():F0} • Xu x{spawner.GetCurrentCoinMultiplier():F2}.";
+
+            activeModels.Add(new CardViewModel
+            {
+                id = "auto_robot_upgrade",
+                title = "Nâng cấp Robot",
+                description = upgDesc,
+                icon = iconRobotUpgrade,
+                badge = null,
+                filledPips = upgLvl,
+                maxPips = maxUpg,
+                buttonText = upgBtnText,
+                buttonState = upgState,
+                canAutoRecommend = hasAnyBot && !isMaxUpg,
+                recommendCost = upgCost,
+                onAction = () =>
+                {
+                    mgr.TryUpgradeRobotSpeed(out ShopActionResult res);
+                    return res;
+                }
+            });
+
+            int beaconsOwned = mgr.HeatBeaconsPurchased;
+            int maxBeacons = mgr.MaxHeatBeacons;
+            bool isMaxBeacons = beaconsOwned >= maxBeacons;
             int beaconCost = mgr.GetNextHeatBeaconCost();
 
-            if (heatBeaconTitleText != null)
-                heatBeaconTitleText.text = $"Cột Sưởi Di Động [F]  ({mgr.HeatBeaconsPurchased} / {mgr.MaxHeatBeacons})";
+            activeModels.Add(new CardViewModel
+            {
+                id = "auto_heatbeacon",
+                title = "Cột sưởi [F]",
+                description = isMaxBeacons
+                    ? $"Cột sưởi di động ({beaconsOwned}/{maxBeacons}): Còn sẵn {mgr.HeatBeaconsAvailable} cột. Bấm [F] đặt ngoài trời."
+                    : $"Cột sưởi di động ({beaconsOwned}/{maxBeacons}): Bấm [F] đặt ngoài trời, hồi thân nhiệt +26%/s trong vùng 5m.",
+                icon = iconHeatBeacon,
+                badge = null,
+                filledPips = beaconsOwned,
+                maxPips = maxBeacons,
+                buttonText = isMaxBeacons ? "TỐI ĐA" : $"${beaconCost:N0}",
+                buttonState = isMaxBeacons
+                    ? ShopItemCard.ButtonVisualState.Maxed
+                    : (mgr.Coins >= beaconCost ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable),
+                canAutoRecommend = !isMaxBeacons,
+                recommendCost = beaconCost,
+                onAction = () =>
+                {
+                    mgr.TryBuyHeatBeacon(out ShopActionResult res);
+                    return res;
+                }
+            });
 
-            if (heatBeaconDescText != null)
-                heatBeaconDescText.text = $"Còn sẵn đặt ngoài trời: {mgr.HeatBeaconsAvailable} cột  •  Hồi thân nhiệt trong vùng 5m";
+            bool truckUnlocked = mgr.IsTruckUnlocked;
+            int truckCost = mgr.TruckUnlockCost;
+            activeModels.Add(new CardViewModel
+            {
+                id = "auto_snow_truck",
+                title = "Xe Ủi Tuyết",
+                description = truckUnlocked
+                    ? "Xe Ủi Tuyết (Đã mở): Lên xe bấm [E] trước cửa nhà kho để cày san phẳng những đồi tuyết lớn!"
+                    : "Xe Ủi Tuyết: Mở khóa xe ủi hạng nặng giúp đẩy sạch diện tích tuyết rộng cực nhanh.",
+                icon = iconSnowTruck,
+                badge = truckUnlocked ? "ĐÃ MỞ" : null,
+                filledPips = truckUnlocked ? 1 : 0,
+                maxPips = 1,
+                buttonText = truckUnlocked ? "ĐÃ MỞ" : $"${truckCost:N0}",
+                buttonState = truckUnlocked
+                    ? ShopItemCard.ButtonVisualState.Equipped
+                    : (mgr.Coins >= truckCost ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable),
+                canAutoRecommend = !truckUnlocked,
+                recommendCost = truckCost,
+                onAction = () =>
+                {
+                    mgr.TryUnlockTruck(out ShopActionResult res);
+                    return res;
+                }
+            });
 
-            if (heatBeaconPriceText != null)
-                heatBeaconPriceText.text = isMaxBeacons ? "TỐI ĐA" : $"Mua • {beaconCost} Xu";
+            activeModels.Add(new CardViewModel
+            {
+                id = "auto_drone_soon",
+                title = "Drone Dò Kho Báu",
+                description = "Drone Dò Kho Báu (Sắp ra mắt): Tự động bay quét tinh thể băng ẩn và thưởng thêm Xu.",
+                icon = iconComingSoon,
+                badge = null,
+                filledPips = 0,
+                maxPips = 0,
+                buttonText = "ĐÃ KHÓA",
+                buttonState = ShopItemCard.ButtonVisualState.Locked,
+                canAutoRecommend = false,
+                recommendCost = int.MaxValue,
+                onAction = () => ShopActionResult.ComingSoon
+            });
 
-            if (heatBeaconSlider != null)
-                heatBeaconSlider.value = mgr.MaxHeatBeacons > 0 ? (float)mgr.HeatBeaconsPurchased / mgr.MaxHeatBeacons : 1f;
+            activeModels.Add(new CardViewModel
+            {
+                id = "auto_reactor_soon",
+                title = "Lò Sưởi Trung Tâm",
+                description = "Lò Sưởi Trung Tâm (Sắp ra mắt): Mở rộng vùng ấm toàn khu sân trước của Trạm Bắc Cực.",
+                icon = iconComingSoon,
+                badge = null,
+                filledPips = 0,
+                maxPips = 0,
+                buttonText = "ĐÃ KHÓA",
+                buttonState = ShopItemCard.ButtonVisualState.Locked,
+                canAutoRecommend = false,
+                recommendCost = int.MaxValue,
+                onAction = () => ShopActionResult.ComingSoon
+            });
+        }
 
-            if (heatBeaconButton != null)
-                heatBeaconButton.interactable = !isMaxBeacons && mgr.Coins >= beaconCost;
+        private void AssignRecommendedBadge()
+        {
+            UpgradeManager mgr = UpgradeManager.Instance;
+            if (mgr == null)
+                return;
+
+            int bestIndex = -1;
+            int bestCost = int.MaxValue;
+            for (int i = 0; i < activeModels.Count; i++)
+            {
+                CardViewModel vm = activeModels[i];
+                if (!vm.canAutoRecommend || mgr.Coins < vm.recommendCost)
+                    continue;
+                if (vm.recommendCost < bestCost)
+                {
+                    bestCost = vm.recommendCost;
+                    bestIndex = i;
+                }
+            }
+
+            if (bestIndex >= 0 && string.IsNullOrEmpty(activeModels[bestIndex].badge))
+            {
+                CardViewModel best = activeModels[bestIndex];
+                best.badge = "ĐỀ XUẤT";
+                activeModels[bestIndex] = best;
+            }
+        }
+
+        private void BindCards()
+        {
+            if (cardPool == null)
+                return;
+
+            for (int i = 0; i < cardPool.Length; i++)
+            {
+                ShopItemCard card = cardPool[i];
+                if (card == null) continue;
+
+                if (i < activeModels.Count)
+                {
+                    card.gameObject.SetActive(true);
+                    CardViewModel vm = activeModels[i];
+                    card.Configure(
+                        vm.id,
+                        vm.title,
+                        vm.description,
+                        vm.icon,
+                        vm.badge,
+                        vm.filledPips,
+                        vm.maxPips,
+                        vm.buttonText,
+                        vm.buttonState);
+                }
+                else
+                {
+                    card.gameObject.SetActive(false);
+                }
+            }
+        }
+
+        private void RefreshFooterFallback()
+        {
+            if (activeModels.Count == 0)
+                return;
+
+            CardViewModel chosen = activeModels[0];
+            if (!string.IsNullOrEmpty(lastHoveredItemId))
+            {
+                for (int i = 0; i < activeModels.Count; i++)
+                {
+                    if (activeModels[i].id == lastHoveredItemId)
+                    {
+                        chosen = activeModels[i];
+                        break;
+                    }
+                }
+            }
+
+            ApplyFooter(chosen.title, chosen.description, chosen.icon);
+        }
+
+        private void HandleCardHovered(ShopItemCard card)
+        {
+            if (card == null)
+                return;
+
+            lastHoveredItemId = card.ItemId;
+            ApplyFooter(card.HoverTitle, card.HoverDescription, card.HoverIcon);
+        }
+
+        private void HandleCardClicked(ShopItemCard card)
+        {
+            if (card == null)
+                return;
+
+            lastHoveredItemId = card.ItemId;
+            int modelIndex = -1;
+            for (int i = 0; i < activeModels.Count; i++)
+            {
+                if (activeModels[i].id == card.ItemId)
+                {
+                    modelIndex = i;
+                    break;
+                }
+            }
+
+            if (modelIndex < 0)
+                return;
+
+            CardViewModel vm = activeModels[modelIndex];
+            ShopActionResult result = vm.onAction != null ? vm.onAction.Invoke() : ShopActionResult.Unavailable;
+
+            switch (result)
+            {
+                case ShopActionResult.Success:
+                    RefreshUI();
+                    card.PlayPurchasePunch();
+                    if (coinPillTransform != null)
+                        FeedbackManager.Instance?.PunchScale(coinPillTransform, 1.12f, 0.16f);
+                    break;
+
+                case ShopActionResult.Equipped:
+                    RefreshUI();
+                    card.PlayPurchasePunch();
+                    break;
+
+                case ShopActionResult.InsufficientCoins:
+                    card.PlayRejectShake();
+                    ShowSpeechBubble(PoorFunnyLines[funnyLineIndex++ % PoorFunnyLines.Length]);
+                    break;
+
+                case ShopActionResult.LockedPrerequisite:
+                    card.PlayRejectShake();
+                    ShowSpeechBubble(LockedFunnyLines[funnyLineIndex++ % LockedFunnyLines.Length]);
+                    break;
+
+                case ShopActionResult.ComingSoon:
+                    card.PlayRejectShake();
+                    ShowSpeechBubble("Trang bị này sắp ra mắt tại Trạm Bắc Cực!");
+                    break;
+
+                case ShopActionResult.MaxLevel:
+                    card.PlayRejectShake();
+                    ShowSpeechBubble("Món này đã đạt cấp tối đa rồi!");
+                    break;
+            }
+        }
+
+        private void ApplyFooter(string title, string description, Sprite icon)
+        {
+            if (footerTitleText != null)
+                footerTitleText.text = string.IsNullOrEmpty(title) ? "TRẠM NÂNG CẤP" : title;
+
+            if (footerDescText != null)
+                footerDescText.text = string.IsNullOrEmpty(description)
+                    ? "Rê chuột vào một thẻ bên trên để xem chi tiết thông số nâng cấp."
+                    : description;
+
+            if (footerIconImage != null)
+            {
+                footerIconImage.sprite = icon;
+                footerIconImage.enabled = icon != null;
+            }
+        }
+
+        private void ShowSpeechBubble(string message)
+        {
+            if (speechBubbleRoot == null || speechBubbleText == null)
+                return;
+
+            speechBubbleText.text = message;
+            speechBubbleRoot.gameObject.SetActive(true);
+            speechBubbleRoot.localScale = Vector3.one * 0.78f;
+            bubbleTimer = BubbleVisibleDuration;
+            bubbleAnimTimer = 0.18f;
         }
     }
 }

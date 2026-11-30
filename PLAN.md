@@ -497,4 +497,28 @@ Assets/
   - [x] Tạo mới [HeatBeacon.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HeatBeacon.cs) + [HeatBeacon.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/World/HeatBeacon.prefab), tổng quát hóa [WarmZoneTrigger.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/WarmZoneTrigger.cs) và thêm logic mua/đặt phím `[F]` trong [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) (`+26%/s` hồi thân nhiệt trong bán kính `5m` ngoài trời).
 - [x] **5. Kiểm thử Play Mode & Kiểm tra hình ảnh thực tế (`0` lỗi Console)**
   - [x] Đã kiểm chứng thành công Play Mode (tay không `0.75m` + chống hụt đỉnh lưới, chuyển đủ `5` dụng cụ + cộng dồn `+8%`, `3` tab Shop + đóng panel trên bệ vẫn khóa chuột, `2` SnowBot di chuyển an toàn ngoài nhà kho, `HeatBeacon` hồi thân nhiệt từ `40%` lên `100%`) và kiểm tra 6 ảnh chụp Game View trực tiếp.
-- [ ] **6. Người dùng bấm Play test trực tiếp trong Unity Editor**
+- [x] **6. Người dùng bấm Play test trực tiếp trong Unity Editor** *(Đã push GitHub `c519f85` và tiếp tục nâng cấp giao diện Shop Thẻ Lưới Tactile bên dưới)*
+
+---
+
+### Nâng Cấp UI/UX Shop Phong Cách Thẻ Lưới Sắc Nét (Tactile Card Shop) *(Đã hoàn tất & kiểm thử Play Mode)*
+
+- [x] **Bước 0 — Checkpoint GitHub trước khi chỉnh sửa**
+  - [x] Commit và push lên `origin main` với message `"Checkpoint before Tactile Card Shop UI Redesign"` (`b41b5b6`).
+- [x] **1. Bố cục Tactile Card Shop lệch nửa phải & Khử chồng chéo HUD**
+  - [x] Loại bỏ nền mờ tối toàn màn hình trên `UpgradePanel` để nửa trái giữ nguyên góc nhìn ấm cúng bên trong Nhà kho Bắc Cực; neo `ShopFrame` (`936 × 1032`) ở nửa phải với bảng màu kem ấm (`#FAF6EE`), xanh navy đậm (`#1B3B6F`), xanh băng nhạt (`#E6F0F8`), vàng cam (`#F5B82E`) và đổ bóng đáy 3D cứng.
+  - [x] Cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) (`SetShopOpenMode`) tự ẩn các thanh HUD trùng vùng phải/giữa (`TotalProgressPanel`, `MissionPanel`, `OpenUpgradeButton`, `ControlsHintPanel`) khi Shop đang mở và tự hiện lại khi đóng.
+- [x] **2. Cấu trúc 5 phần & Lưới thẻ 3 cột (`UpgradePanelUI.cs` + `ShopItemCard.cs`)**
+  - [x] Header Bar `TRẠM NÂNG CẤP`, Coin Pill `$X,XXX` có icon xu, nút đóng vuông `X`.
+  - [x] Quick-Sell Strip ngay dưới Header hiển thị `TÚI TUYẾT: X / Max` và nút `BÁN TẤT CẢ` kết nối `UpgradeManager.SellAllPlayerSnow()` để đổi tuyết lấy Xu ngay tại trạm.
+  - [x] 3 Tab ngang (`DỤNG CỤ ĐÀO`, `NÂNG CẤP`, `TỰ ĐỘNG HÓA`), lưới 3 cột cố định (`GridLayoutGroup` trong `ScrollRect`) dùng các thẻ [ShopItemCard.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/ShopItemCard.cs) gồm badge (`ĐỀ XUẤT` / `ĐANG DÙNG` / `ĐÃ MỞ`), icon `112×112`, tên tiếng Việt, hàng ô vuông cấp độ (tối đa `8` ô), và nút giá màu xanh lá (`#15803D`) / đỏ cam (`#D93829`) / `ĐÃ KHÓA` kèm icon ổ khóa.
+  - [x] Footer Description Bar cập nhật chi tiết 2 dòng tiếng Việt ngay khi rê chuột hoặc bấm chọn thẻ.
+- [x] **3. Sinh tự động Sprite 9-Slice, Icon 3D tách nền từ Blender & Icon 2D (`ShopAssetGenerator.cs`)**
+  - [x] Tạo [ShopAssetGenerator.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Editor/ShopAssetGenerator.cs) sinh bộ sprite 9-slice sắc nét trong `Assets/UI/Sprites/` (`UI_ShopFrame`, `UI_CardNormal`, `UI_CardHover`, `UI_CardLocked`, `UI_Button*`, `UI_Pip*`, `UI_SpeechBubble`, `UI_CoinPill`, `UI_Icon*`).
+  - [x] Chụp studio tách nền trong suốt (`256×256`, black/white matting không lỗi sương mù URP) từ các model Blender `.fbx` vào `Assets/UI/Icons/` và vẽ icon 2D nét đậm (`Icon_DigPower`, `Icon_ClearingRadius`, `Icon_BagCapacity`, `Icon_MoveSpeed`, `Icon_ThermalSuit`, `Icon_RobotUpgrade`, `Icon_ComingSoon`), gắn tự động vào `Tool_*.asset` và `UpgradePanelUI`.
+- [x] **4. Mở rộng nâng cấp & Micro-Interactions (`UpgradeManager.cs`, `UpgradeConfig.cs`)**
+  - [x] Thêm chỉ số nhân vật `Lực & Tốc độ đào` (`DigPower`, +15%/cấp, tối đa `8` cấp), đồng bộ toàn bộ 5 chỉ số tab `NÂNG CẤP` về `8` ô pip vuông và bổ sung kiểm tra điều kiện tuần tự (`IsToolPrereqMet`, cần có ít nhất 1 `SnowBot` trước khi nâng cấp Robot).
+  - [x] Bổ sung hiệu ứng phóng to `1.03x` + đổi viền vàng `#F5B82E` khi hover, nảy nút khi mua thành công, rung ngang thẻ khi bấm món khóa/thiếu tiền và bật bong bóng thoại tiếng Việt ở mép trái Shop (tự ẩn sau `2s`).
+- [x] **5. Kiểm thử Play Mode & Console Unity (`0` lỗi, `0` cảnh báo)**
+  - [x] Đã kiểm chứng đầy đủ trong Play Mode (Quick-Sell, 3 tab lưới, hover Footer, bong bóng thoại khóa cấp, nâng cấp `DigPower` + `SnowBot`, đóng Shop khóa chuột mượt) và kiểm tra trực quan 4 ảnh Game View (`compilationFailed: false`, `consoleErrors: 0`, `consoleWarnings: 0`).
+- [ ] **6. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp giao diện Tactile Card Shop**

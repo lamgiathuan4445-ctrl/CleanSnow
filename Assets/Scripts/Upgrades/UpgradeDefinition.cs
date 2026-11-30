@@ -4,6 +4,7 @@ namespace CleanSnow.Upgrades
 {
     public enum StatUpgradeType
     {
+        DigPower,
         ClearingRadius,
         BagCapacity,
         MoveSpeed,
