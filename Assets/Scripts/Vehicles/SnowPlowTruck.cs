@@ -24,13 +24,13 @@ namespace CleanSnow.Vehicles
         [SerializeField] private ClearingRangeIndicator playerRangeIndicator;
 
         [Header("Driving & Cabin Look")]
-        [SerializeField] private float forwardSpeed = 12.0f;
+        [SerializeField] private float forwardSpeed = 14.5f;
         [SerializeField] private float reverseSpeed = 5.5f;
         [SerializeField] private float turnSpeed = 95f;
         [SerializeField] private float mouseLookSensitivity = 0.12f;
         [SerializeField] private float interactDistance = 3.8f;
-        [SerializeField] private Vector2 minArenaBounds = new Vector2(-61.5f, -21.5f);
-        [SerializeField] private Vector2 maxArenaBounds = new Vector2(61.5f, 101.5f);
+        [SerializeField] private Vector2 minArenaBounds = new Vector2(-77.5f, -29.5f);
+        [SerializeField] private Vector2 maxArenaBounds = new Vector2(77.5f, 125.5f);
         [SerializeField] private float gravity = -18f;
 
         private CharacterController truckController;
@@ -74,6 +74,16 @@ namespace CleanSnow.Vehicles
                 InputSystem.actions.Enable();
                 moveAction = InputSystem.actions.FindAction("Player/Move");
                 lookAction = InputSystem.actions.FindAction("Player/Look");
+            }
+        }
+
+        private void OnEnable()
+        {
+            if (InputSystem.actions != null)
+            {
+                InputSystem.actions.Enable();
+                if (moveAction == null) moveAction = InputSystem.actions.FindAction("Player/Move");
+                if (lookAction == null) lookAction = InputSystem.actions.FindAction("Player/Look");
             }
         }
 
@@ -279,6 +289,16 @@ namespace CleanSnow.Vehicles
 
             if (truckGroundedOnSnow && verticalVelocity < -2f)
                 verticalVelocity = -2f;
+
+            Vector3 p = transform.position;
+            float clampedX = Mathf.Clamp(p.x, minArenaBounds.x, maxArenaBounds.x);
+            float clampedZ = Mathf.Clamp(p.z, minArenaBounds.y, maxArenaBounds.y);
+            if (!Mathf.Approximately(clampedX, p.x) || !Mathf.Approximately(clampedZ, p.z))
+            {
+                truckController.enabled = false;
+                transform.position = new Vector3(clampedX, p.y, clampedZ);
+                truckController.enabled = true;
+            }
         }
 
         private void HandleCabinLook()
@@ -290,8 +310,8 @@ namespace CleanSnow.Vehicles
             if (look.sqrMagnitude <= 0.000001f)
                 return;
 
-            bool isPointer = lookAction.activeControl?.device is Pointer;
-            float scale = isPointer ? mouseLookSensitivity : 90f * Time.deltaTime;
+            bool isGamepad = lookAction.activeControl?.device is Gamepad;
+            float scale = isGamepad ? 90f * Time.deltaTime : mouseLookSensitivity;
 
             cabinYaw = Mathf.Clamp(cabinYaw + look.x * scale, -55f, 55f);
             cabinPitch = Mathf.Clamp(cabinPitch - look.y * scale, -25f, 35f);

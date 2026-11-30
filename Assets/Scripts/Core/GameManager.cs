@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using CleanSnow.Audio;
@@ -100,13 +101,20 @@ namespace CleanSnow.Core
 
         private void HandleMapCleared100Percent()
         {
-            if (CurrentState != GameState.Playing || HasCarKey || CurrentMission == MissionState.KeySpawned)
+            if (CurrentState != GameState.Playing || HasCarKey)
                 return;
 
-            CurrentMission = MissionState.KeySpawned;
+            HasCarKey = true;
+            CurrentMission = MissionState.ReturnToCar;
+
+            if (parkedCar != null)
+                parkedCar.SetKeyReadyBeacon(true);
+
             if (hiddenCarKey != null)
                 hiddenCarKey.SpawnRewardKey();
 
+            AudioManager.Instance?.PlayKeyReveal();
+            FeedbackManager.Instance?.PlayKeyRevealFeedback();
             OnMissionChanged?.Invoke(CurrentMission);
         }
 
@@ -128,7 +136,12 @@ namespace CleanSnow.Core
                 }
             }
 
-            if (!IsGameplayInputLocked && Cursor.lockState != CursorLockMode.Locked)
+            if (IsGameplayInputLocked)
+            {
+                if (Cursor.lockState != CursorLockMode.None || !Cursor.visible)
+                    SetCursorLocked(false);
+            }
+            else if (Cursor.lockState != CursorLockMode.Locked)
             {
                 if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                     SetCursorLocked(true);
@@ -158,6 +171,9 @@ namespace CleanSnow.Core
             IsUpgradePanelOpen = false;
             if (upgradePanelUI != null)
                 upgradePanelUI.SetVisible(false);
+
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
 
             if (CurrentState == GameState.Playing)
                 SetCursorLocked(true);

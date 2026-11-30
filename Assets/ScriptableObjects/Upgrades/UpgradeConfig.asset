@@ -12,37 +12,37 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f7dfc6ed5da78b4686701d8795078ba, type: 3}
   m_Name: UpgradeConfig
   m_EditorClassIdentifier: 
-  baseBagCapacity: 22
-  baseMoveSpeed: 6.5
+  baseBagCapacity: 28
+  baseMoveSpeed: 7
   radiusSpec:
     type: 0
     displayNameVi: "Ph\u1EA1m vi x\xFAc"
     unitSuffix: m
-    maxLevel: 10
+    maxLevel: 12
     baseCost: 20
     costIncreasePerLevel: 22
-    bonusPerLevel: 0.4
+    bonusPerLevel: 0.45
   capacitySpec:
     type: 1
     displayNameVi: "S\u1EE9c ch\u1EE9a t\xFAi"
     unitSuffix: 
-    maxLevel: 10
+    maxLevel: 12
     baseCost: 15
     costIncreasePerLevel: 20
-    bonusPerLevel: 18
+    bonusPerLevel: 24
   speedSpec:
     type: 2
     displayNameVi: "T\u1ED1c \u0111\u1ED9 ch\u1EA1y"
     unitSuffix: m/s
-    maxLevel: 10
+    maxLevel: 12
     baseCost: 20
-    costIncreasePerLevel: 20
-    bonusPerLevel: 0.7
+    costIncreasePerLevel: 22
+    bonusPerLevel: 0.75
   thermalSuitSpec:
     type: 3
     displayNameVi: "\xC1o gi\u1EEF nhi\u1EC7t"
     unitSuffix: "% gi\u1EA3m l\u1EA1nh"
-    maxLevel: 10
+    maxLevel: 12
     baseCost: 22
     costIncreasePerLevel: 22
-    bonusPerLevel: 12
+    bonusPerLevel: 13

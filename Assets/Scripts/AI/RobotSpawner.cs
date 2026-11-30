@@ -17,20 +17,20 @@ namespace CleanSnow.AI
         [SerializeField] private Transform meltingStationTarget;
 
         [Header("Economy & Limits")]
-        [SerializeField] private int maxRobots = 4;
+        [SerializeField] private int maxRobots = 5;
         [SerializeField] private int robotBaseCost = 100;
         [SerializeField] private int robotCostStep = 70;
-        [SerializeField] private int maxSpeedLevel = 3;
+        [SerializeField] private int maxSpeedLevel = 4;
         [SerializeField] private int speedBaseCost = 80;
         [SerializeField] private int speedCostStep = 60;
 
         [Header("Robot Stats")]
-        [SerializeField] private float baseRobotSpeed = 4.2f;
+        [SerializeField] private float baseRobotSpeed = 5.0f;
         [SerializeField] private float speedBonusPerLevel = 1.2f;
         [SerializeField] private float baseRobotPower = 3.2f;
         [SerializeField] private float powerBonusPerLevel = 1.5f;
         [SerializeField] private float robotClearRadius = 1.6f;
-        [SerializeField] private float robotBagCapacity = 25f;
+        [SerializeField] private float robotBagCapacity = 35f;
 
         private readonly List<SnowRobotAI> spawnedRobots = new List<SnowRobotAI>();
 

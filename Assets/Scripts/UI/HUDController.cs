@@ -342,18 +342,18 @@ namespace CleanSnow.UI
             switch (mission)
             {
                 case GameManager.MissionState.FindCarKey:
-                    missionText.text = "Mục tiêu: Dọn sạch 100% tuyết & núi tuyết để nhận Chìa khóa xe!";
+                    missionText.text = "Mục tiêu: Dọn sạch 100% hành tinh tuyết để nhận Chìa khóa xe!";
                     break;
                 case GameManager.MissionState.KeySpawned:
-                    missionText.text = "Đã dọn 100% tuyết! Hãy nhặt Chìa khóa xe phát sáng trước Xe hơi!";
+                    missionText.text = "ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!";
                     FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
                     break;
                 case GameManager.MissionState.ReturnToCar:
-                    missionText.text = "Đã có Chìa khóa xe! Chạm vào Xe hơi trước nhà kho để chiến thắng!";
+                    missionText.text = "ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!";
                     FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
                     break;
                 case GameManager.MissionState.Completed:
-                    missionText.text = "HOÀN THÀNH 100%! Xe đã sẵn sàng về nhà!";
+                    missionText.text = "HOÀN THÀNH 100%! Hành tinh tuyết đã sạch bóng!";
                     break;
             }
         }
@@ -374,7 +374,7 @@ namespace CleanSnow.UI
             UpdateSnowProgress(100f);
             if (totalProgressSlider != null)
                 totalProgressSlider.value = 1f;
-            ShowEventBanner("CHÚC MỪNG! ĐÃ DỌN SẠCH 100% TUYẾT — Chìa khóa xe đã xuất hiện trước Xe hơi!", 7.0f);
+            ShowEventBanner("ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!", 8.0f);
         }
 
         private void UpdateTemperature(float current, float max, bool isWarm)

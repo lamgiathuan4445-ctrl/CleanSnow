@@ -19,7 +19,7 @@ namespace CleanSnow.Snow
         [Header("Mode & Raycast")]
         [SerializeField] private ClearingOriginMode originMode = ClearingOriginMode.CrosshairRaycast;
         [SerializeField] private Camera raycastCamera;
-        [SerializeField] private float reachDistance = 4.2f;
+        [SerializeField] private float reachDistance = 4.5f;
         [SerializeField] private LayerMask groundLayerMask = ~0;
         [SerializeField] private Vector3 transformOffset = Vector3.zero;
 
@@ -167,9 +167,10 @@ namespace CleanSnow.Snow
             bool bagFull = snowContainer != null && snowContainer.IsFull;
             if (rangeIndicator != null)
             {
-                float surfaceY = grid.GetSnowHeightAtWorldPos(ClearingOrigin);
+                float surfaceY = Mathf.Max(ClearingOrigin.y, grid.GetSnowHeightAtWorldPos(ClearingOrigin));
                 Vector3 indicatorPos = new Vector3(ClearingOrigin.x, surfaceY, ClearingOrigin.z);
-                rangeIndicator.UpdatePose(indicatorPos, true, bagFull, useConeClearing);
+                Vector3 surfaceNormal = grid.GetSnowNormalAtWorldPos(ClearingOrigin);
+                rangeIndicator.UpdatePose(indicatorPos, surfaceNormal, true, bagFull, useConeClearing);
             }
 
             if (!CanClearSnow || !IsAimingAtSnow)

@@ -40,7 +40,14 @@ namespace CleanSnow.Player
 
         public void UpdatePose(Vector3 worldHitPoint, bool visible, bool isBagFull, bool isBlowerActive = false)
         {
-            transform.position = new Vector3(worldHitPoint.x, worldHitPoint.y + heightOffset, worldHitPoint.z);
+            UpdatePose(worldHitPoint, Vector3.up, visible, isBagFull, isBlowerActive);
+        }
+
+        public void UpdatePose(Vector3 worldHitPoint, Vector3 surfaceNormal, bool visible, bool isBagFull, bool isBlowerActive = false)
+        {
+            Vector3 up = surfaceNormal.sqrMagnitude > 0.001f ? surfaceNormal.normalized : Vector3.up;
+            transform.position = worldHitPoint + up * heightOffset;
+            transform.rotation = Quaternion.FromToRotation(Vector3.up, up);
             SetVisible(visible);
 
             if (visible && ringRenderer != null)

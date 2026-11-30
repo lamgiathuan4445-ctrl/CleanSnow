@@ -45,6 +45,7 @@ namespace CleanSnow.Core
         private bool targetOpen;
         private float openProgress;
         private bool wasPromptShown;
+        private float lastToggleTime = -1f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -81,6 +82,10 @@ namespace CleanSnow.Core
 
         public void ToggleDoor()
         {
+            if (Time.unscaledTime - lastToggleTime < 0.15f)
+                return;
+
+            lastToggleTime = Time.unscaledTime;
             SetDoorOpen(!targetOpen, instant: false);
             FeedbackManager.Instance?.PlayCameraShake(0.016f, 0.32f);
             AudioManager.Instance?.PlayUpgradeBuy();
@@ -98,6 +103,11 @@ namespace CleanSnow.Core
 
         private void Update()
         {
+            if (!targetOpen && openProgress < 0.72f && IsPlayerInsideDoorway())
+            {
+                SetDoorOpen(true, instant: false);
+            }
+
             float goal = targetOpen ? 1f : 0f;
             if (!Mathf.Approximately(openProgress, goal))
             {
@@ -109,6 +119,16 @@ namespace CleanSnow.Core
             UpdateInteraction();
         }
 
+        private bool IsPlayerInsideDoorway()
+        {
+            if (playerController == null)
+                return false;
+
+            Vector3 anchorPos = interactionAnchor != null ? interactionAnchor.position : transform.position;
+            Vector3 pPos = playerController.transform.position;
+            return Mathf.Abs(pPos.x - anchorPos.x) < 2.2f && Mathf.Abs(pPos.z - anchorPos.z) < 0.75f;
+        }
+
         private void ApplyDoorPoseAndState()
         {
             float eased = Mathf.SmoothStep(0f, 1f, openProgress);
@@ -117,6 +137,9 @@ namespace CleanSnow.Core
 
             if (doorObstacle != null)
                 doorObstacle.enabled = openProgress < 0.65f;
+
+            if (Application.isPlaying)
+                Physics.SyncTransforms();
         }
 
         private void UpdateInteraction()

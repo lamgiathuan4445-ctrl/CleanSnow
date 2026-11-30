@@ -8,21 +8,25 @@ namespace CleanSnow.Core
     /// </summary>
     public class UpgradePad : MonoBehaviour
     {
+        private int playerColliderCount;
+
         private void OnTriggerEnter(Collider other)
         {
-            if (other.GetComponentInParent<PlayerController>() == null)
+            if (other == null || other.GetComponentInParent<PlayerController>() == null)
                 return;
 
-            if (GameManager.Instance != null)
+            playerColliderCount++;
+            if (playerColliderCount == 1 && GameManager.Instance != null)
                 GameManager.Instance.OpenUpgradePanel();
         }
 
         private void OnTriggerExit(Collider other)
         {
-            if (other.GetComponentInParent<PlayerController>() == null)
+            if (other == null || other.GetComponentInParent<PlayerController>() == null)
                 return;
 
-            if (GameManager.Instance != null && GameManager.Instance.IsUpgradePanelOpen)
+            playerColliderCount = Mathf.Max(0, playerColliderCount - 1);
+            if (playerColliderCount == 0 && GameManager.Instance != null && GameManager.Instance.IsUpgradePanelOpen)
                 GameManager.Instance.CloseUpgradePanel();
         }
     }

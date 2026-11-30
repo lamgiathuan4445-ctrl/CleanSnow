@@ -235,12 +235,13 @@ MonoBehaviour:
   playerCameraTransform: {fileID: 0}
   hudController: {fileID: 0}
   playerRangeIndicator: {fileID: 0}
-  forwardSpeed: 12
+  forwardSpeed: 14.5
   reverseSpeed: 5.5
   turnSpeed: 95
   mouseLookSensitivity: 0.12
   interactDistance: 3.8
-  arenaBoundLimit: 45.2
+  minArenaBounds: {x: -77.5, y: -29.5}
+  maxArenaBounds: {x: 77.5, y: 125.5}
   gravity: -18
 --- !u!1 &9125444846990106018
 GameObject:

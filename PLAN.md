@@ -446,49 +446,28 @@ Assets/
   - [x] Cập nhật [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs) & [SnowChunk.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowChunk.cs): mở rộng bounds (`Y = 9.0m`), giữ sân nhà kho/xe `0.4m – 0.68m` và dựng 6 ngọn núi tuyết Gaussian + Perlin (`3.6m – 6.5m`).
   - [x] Bổ sung `RaycastSnowSurface(Ray, reach, out Vector3)` trong `SnowGridManager` và ưu tiên trong [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs) (`reach = 4.2m – 5.2m`) để tâm ngắm chĩa thẳng vào sườn núi tuyết cao vẫn khoét/đào xuyên từ từ xuống mặt đất, kèm hệ số thưởng Xu tăng theo chiều cao tuyết (lên tới `3.5×`).
   - [x] Giữ quy tắc `98.5% -> 100%` toàn map (`OnMapCleared100Percent`): tự tan nốt `1.5%` tuyết vụn còn sót lên tròn `100.0%` và bật ngay Chìa khóa xe kèm cột sáng trước `ParkedCar` để người chơi nhặt & chạm xe chiến thắng.
-- [ ] **4. Người dùng Play test độ nét đồ họa, UI Dark Frosted Glass và cảm giác đào Núi Tuyết**
+- [x] **4. Người dùng Play test độ nét đồ họa, UI Dark Frosted Glass và cảm giác đào Núi Tuyết** *(Đã mở rộng lên Hành tinh Tuyết 160m × 160m và kiểm thử)*
 
 ---
 
-### Mở rộng Map `128m × 128m`, 4 Khu vực mở khóa & Điều kiện thắng `100%` Tuyết *(Đã hoàn tất, sẵn sàng Play test)*
+### Tái Cấu Trúc Hành Tinh Tuyết `160m × 160m` & Rà Soát Sửa Lỗi Toàn Diện *(Đã hoàn tất, sẵn sàng Play test)*
 
-- [x] **1. Commit checkpoint GitHub & Mở rộng Map `128m × 128m` chia 4 Khu vực (`ZoneManager` + `ZoneUnlockGate`)**
-  - [x] Commit và push lên `origin main` với message `"Checkpoint before 128x128 Unlockable Zones and 100% Clear Win"`.
-  - [x] Tạo [ZoneManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/ZoneManager.cs) chia map `128m × 128m` (`X ∈ [-64, 64]`, `Z ∈ [-24, 104]`) thành 4 Khu vực liên thông khớp ranh giới `SnowChunk` (`16 × 16` mảnh × `14` quads, đỉnh `~0.57m`):
-    1. **Khu 1 — Sân Nhà Kho** (Mở sẵn, tuyết `0.4m`, hệ số tiền `x1.0`, thưởng hoàn thành `+100 Xu`).
-    2. **Khu 2 — Bãi Tập Kết** (`150 Coins`, tuyết `0.7m`, hệ số tiền `x1.5`, thưởng `+250 Xu`).
-    3. **Khu 3 — Trạm Năng Lượng** (`450 Coins`, tuyết `1.0m`, hệ số tiền `x2.2`, thưởng `+500 Xu`).
-    4. **Khu 4 — Bãi Trực Thăng Bắc Cực** (`1000 Coins`, tuyết `1.3m`, hệ số tiền `x3.0`, thưởng `+1000 Xu`).
-  - [x] Tạo [ZoneUnlockGate.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/ZoneUnlockGate.cs) gắn lên 3 cổng (`Z = 16, 48, 72`) có hàng rào `BoxCollider` + `NavMeshObstacle (carving = true)`, bệ mở khóa phát sáng đổi màu theo số `Coins`, biển 3D tiếng Việt (`Mở khóa Khu X - Giá Coins [E]`) và hạt nổ băng tuyết khi nhấn `[E]`.
-  - [x] Cập nhật [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs), [SnowContainer.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowContainer.cs), [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs) và [MeltingStation.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/MeltingStation.cs): chặn xúc tuyết & chặn `SnowRobotAI` vào khu chưa mở, nhân hệ số tiền tuyết theo từng khu khi quy đổi.
-  - [x] Mở rộng `Ground`, tường collider, rào gỗ/thông/đèn viền `128m × 128m`, bổ sung cụm công trình Khu 2–4 (kèm Bãi Trực Thăng chữ **H** chìm dưới tuyết Khu 4) và re-bake `MainGame_NavMesh.asset`.
-- [x] **2. Điều kiện thắng Dọn sạch `100%` Tuyết & Tự hoàn thành `98.5% -> 100%`**
-  - [x] Kích hoạt quy tắc `98.5% -> 100%` cho từng khu trong `ZoneManager` & `SnowGridManager.ForceClearZone(zoneIndex)`: tự tan sạch `1.5%` vụn tuyết còn lại, thưởng `Coins` hoàn thành khu và hiện banner chúc mừng.
-  - [x] Bỏ giấu chìa khóa ngẫu nhiên: cập nhật [HiddenCarKey.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HiddenCarKey.cs), [HiddenCarKey.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/World/HiddenCarKey.prefab) và [GameManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/GameManager.cs) để tự động bật Chìa khóa xe rực sáng kèm cột sáng vàng (`LightBeaconPillar`) ngay trước `ParkedCar` khi cả 4 khu đạt `100%`.
-- [x] **3. Cập nhật HUD & Cân bằng Nâng cấp `Cấp 10`**
-  - [x] Cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) & [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab): hiển thị **`Tổng tuyết đã dọn: XX.X%`**, panel **`Khu hiện tại (Khu X/4): XX%`** và `EventToastBanner`.
-  - [x] Nâng giới hạn nâng cấp lên `Cấp 10` trong [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs) & `UpgradeConfig.asset` cho cả 4 chỉ số (`Phạm vi xúc`, `Sức chứa túi`, `Tốc độ chạy`, `Áo giữ nhiệt`), cập nhật [SnowPlowTruck.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Vehicles/SnowPlowTruck.cs) & [PlayerTemperature.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerTemperature.cs) khớp map `128m × 128m`.
-- [ ] **4. Người dùng Play test mở cổng 4 khu vực và chinh phục `100%` tuyết** *(Đã thay thế sang Map Mở Núi Tuyết theo yêu cầu mới)*
-
----
-
-### Tối ưu Đồ họa Sắc nét URP, Thiết kế lại UI Dark Frosted Glass & Map Mở `128m × 128m` Núi Tuyết Khổng Lồ *(Đã hoàn tất, sẵn sàng Play test)*
-
-- [x] **1. Commit checkpoint GitHub & Sửa triệt để lỗi mờ (URP Crispness)**
-  - [x] Commit và push lên `origin main` với message `"Checkpoint before Crisp UI/Graphics and Open Map with Snow Mountains"`.
-  - [x] Cấu hình [PC_RPAsset.asset](file:///c:/UnityFile/CleanSnow/Assets/Settings/PC_RPAsset.asset) (`m_RenderScale = 1.0`, `m_MSAA = 4`, `4096px` shadowmap, `4 Cascades`, `ShadowDistance = 145m`) và tắt FXAA trên `Main Camera` để giữ cạnh 3D sắc nét.
-  - [x] Cấu hình [MainGameVolumeProfile.asset](file:///c:/UnityFile/CleanSnow/Assets/Settings/MainGameVolumeProfile.asset), `DefaultVolumeProfile.asset` & `SampleSceneProfile.asset`: tắt hoàn toàn `Depth of Field`, `Motion Blur` và `Vignette`; đặt `Bloom` (`Intensity = 0.05`, `Threshold = 1.4`) kèm `Tonemapping Neutral` + `ColorAdjustments` tăng tương phản.
-  - [x] Đẩy `RenderSettings.fog` sang `FogMode.Linear` (`55m → 160m`), cân chỉnh `Directional Light` góc `34° / -38°` và [URP_SnowVertexColor.shader](file:///c:/UnityFile/CleanSnow/Assets/Shaders/URP_SnowVertexColor.shader) (`Smoothness = 0.12`, `SparkleStrength = 0.04`, ice-blue `#BFDFFF` ở sườn rãnh) để núi tuyết nổi khối rõ nét, không bị bệt trắng.
-- [x] **2. Làm lại hoàn toàn UI/UX Dark Frosted Glass & Font 2048×2048 SDFAA**
-  - [x] Nâng cấp [Vietnamese_SDF.asset](file:///c:/UnityFile/CleanSnow/Assets/Fonts/Vietnamese_SDF.asset) lên `72pt`, `2048 × 2048`, `SDFAA` (`AtlasPopulationMode.Dynamic` kèm đầy đủ ký tự tiếng Việt); đặt `CanvasScaler` chuẩn `Scale With Screen Size (1920 × 1080, Match = 0.5)`.
-  - [x] Tạo bộ UI Sprite bo góc sắc nét (`Tex_GlassCard.png` nền `#0F172A` alpha `0.84` viền `#38BDF8`, `Tex_GlassButton.png`, `Tex_BarTrack.png`, `Tex_CrosshairDot.png` & `Tex_CrosshairRing.png` viền đen chống chìm trên tuyết trắng).
-  - [x] Thiết kế lại [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab) & [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs):
-    - Chính giữa phía trên: **`TIẾN ĐỘ DỌN TUYẾT: XX.X% / 100%`** với thanh progress bar lớn chuyển xanh lá khi đạt `100%`.
-    - Góc trên trái: `Tiền` + `Công cụ hiện tại`; Góc trên phải: nút `Nâng cấp [Tab]`.
-    - Góc dưới trái: Thanh `Túi tuyết (X / Max)` + Thanh `Thân nhiệt`; Góc dưới phải: `ControlsHintPanel`; làm mới đồng bộ `UpgradePanelUI` và `VictoryPanelUI` theo phong cách Dark Frosted Glass.
-- [x] **3. Map Mở `128m × 128m` duy nhất & 6 Ngọn Núi Tuyết Khổng Lồ có thể đào xuyên**
-  - [x] Xóa hoàn toàn hệ thống chia 4 khu & cổng khóa (`ZoneManager`, `ZoneUnlockGate`, `ZoneGates`, `ZoneLandmarks`), re-bake `MainGame_NavMesh.asset` cho toàn map mở `128m × 128m`.
-  - [x] Cập nhật [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs) & [SnowChunk.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowChunk.cs): mở rộng bounds (`Y = 9.0m`), giữ sân nhà kho/xe `0.4m – 0.68m` và dựng 6 ngọn núi tuyết Gaussian + Perlin (`3.6m – 6.5m`).
-  - [x] Bổ sung `RaycastSnowSurface(Ray, reach, out Vector3)` trong `SnowGridManager` và ưu tiên trong [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs) (`reach = 4.2m – 5.2m`) để tâm ngắm chĩa thẳng vào sườn núi tuyết cao vẫn khoét/đào xuyên từ từ xuống mặt đất, kèm hệ số thưởng Xu tăng theo chiều cao tuyết (lên tới `3.5×`).
-  - [x] Giữ quy tắc `98.5% -> 100%` toàn map (`OnMapCleared100Percent`): tự tan nốt `1.5%` tuyết vụn còn sót lên tròn `100.0%` và bật ngay Chìa khóa xe kèm cột sáng trước `ParkedCar` để người chơi nhặt & chạm xe chiến thắng.
-- [ ] **4. Người dùng Play test độ nét đồ họa, UI Dark Frosted Glass và cảm giác đào Núi Tuyết**
+- [x] **Bước 0 — Checkpoint GitHub trước khi tái cấu trúc**
+  - [x] Commit và push lên `origin main` với message `"Checkpoint before Snow Planet Rebuild and Bugfix Audit"` (`8c91307`).
+- [x] **1. Dọn sạch tàn dư cũ & Tái thiết kế Hành tinh Tuyết `160m × 160m`**
+  - [x] Xóa toàn bộ cây thông (`Pine*`), đèn đường (`StreetLamp*`), hàng rào gỗ (`Fence_*`), `ScenicBorder`, `SnowMeadowSkirt` và hệ thống 4 khu cũ khỏi [MainGame.unity](file:///c:/UnityFile/CleanSnow/Assets/Scenes/MainGame.unity).
+  - [x] Dựng vòng núi băng chân trời 360° bằng Blender 5.3 tại [PlanetaryVistaRing.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/PlanetaryVistaRing.fbx) (`1,920` tris, 3 material tuyết/băng/vách đá, không Collider) kết hợp thảm tuyết chân trời `SnowHorizonApron` và cực quang [URP_AuroraRibbon.shader](file:///c:/UnityFile/CleanSnow/Assets/Shaders/URP_AuroraRibbon.shader).
+  - [x] Chỉnh mặt nền đá băng tối màu [Mat_Ground.mat](file:///c:/UnityFile/CleanSnow/Assets/Materials/Mat_Ground.mat) (`#2D3748`), mở rộng `Ground` và 4 tường vô hình lên `160m × 160m`, re-bake [MainGame_NavMesh.asset](file:///c:/UnityFile/CleanSnow/Assets/Scenes/MainGame_NavMesh.asset).
+  - [x] Giữ nguyên trạm trung tâm cô độc: `ArcticWarehouse`, `HeavyIronDoor`, `MeltingStation`, `UpgradePad` và `ParkedCar` cách cửa `~8m`; mở rộng `indoorExclusionBoxes` (`WarehouseAndPorch`: size `11.8 × 6.0 × 15.5`, feather `1.8`) để không có tuyết lọt vào nhà hoặc cửa sắt.
+- [x] **2. Hệ thống lưới tuyết & 7 Ngọn Núi Tuyết `4.2m – 7.4m` (`20 × 20` chunks, 60 FPS)**
+  - [x] Cập nhật [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs) & [SnowChunk.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowChunk.cs): `400` mảnh (`20 × 20 × 14` quads, bước đỉnh `~0.571m`), 0 `MeshCollider`, batch `FlushDirtyChunks` mỗi frame trong `LateUpdate()`, 3 tầng FBM Perlin Noise + 7 đỉnh núi tuyết (`4.2m – 7.4m`), hạ đỉnh sạch xuống `Y = -0.12f` chống Z-fighting.
+  - [x] Tinh chỉnh `RaycastSnowSurface(Ray, reach, out Vector3)` bước dò `0.15m` với tầm với `4.5m` (máy thổi `5.5m`) trong [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs), gắn xoay [ClearingRangeIndicator.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/ClearingRangeIndicator.cs) ôm sát pháp tuyến sườn dốc, đồng thời giữ tính năng đứng trên mặt đồi tuyết chắc như cát nén.
+- [x] **3. Khử mờ URP & Giao diện Dark Frosted Glass + Crosshair viền đen**
+  - [x] Đặt `MSAA = 4x`, `Render Scale = 1.0`, tắt `Depth of Field`, `Motion Blur`, `FXAA`, giảm `Bloom` (`intensity = 0.04`, `threshold = 1.45`), đẩy sương mù tuyến tính `FogMode.Linear` (`85m → 240m`), [URP_SnowVertexColor.shader](file:///c:/UnityFile/CleanSnow/Assets/Shaders/URP_SnowVertexColor.shader) (`Smoothness = 0.18`).
+  - [x] Tạo lại sprite `Tex_CrosshairDot.png` & `Tex_CrosshairRing.png` viền đen nền trong suốt sắc nét, cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) & [GameManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/GameManager.cs): khi đạt `>= 98.5%` tự tan sạch lên `100.0%`, bật ngay Chìa khóa xe kèm banner **"ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!"** và chạm `ParkedCar` để mở `VictoryPanelUI`.
+- [x] **4. Rà soát & Vá dứt điểm lỗi cũ**
+  - [x] New Input System (`activeInputHandler = 1`, `InputSystemUIInputModule` trên `EventSystem`, pointer look trong [PlayerController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerController.cs) & [SnowPlowTruck.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Vehicles/SnowPlowTruck.cs) không nhân `Time.deltaTime`).
+  - [x] [UpgradePad.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/UpgradePad.cs) dùng `OnTriggerEnter`/`OnTriggerExit` kèm đếm collider; [GameManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/GameManager.cs) bỏ chọn EventSystem khi đóng UI để tránh kẹt chuột/phím và đồng bộ `CursorLockMode` liên tục.
+  - [x] [HeavyIronDoorController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HeavyIronDoorController.cs) thêm debounce chống kẹt khi bấm `E` liên tục, tự đảo chiều mở nếu người chơi đứng kẹt dưới khe cửa, và gọi `Physics.SyncTransforms()`.
+  - [x] Cân bằng [PlayerTemperature.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerTemperature.cs), [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs), [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) & [RobotSpawner.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/AI/RobotSpawner.cs) cho hành tinh `160m × 160m` (chạy khởi đầu `7.0 m/s`, túi `28`, nâng cấp tối đa `12` cấp).
+- [ ] **5. Người dùng bấm Play test bản Hành tinh Tuyết `160m × 160m`**

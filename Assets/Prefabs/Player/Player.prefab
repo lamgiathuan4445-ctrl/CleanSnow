@@ -175,8 +175,12 @@ MonoBehaviour:
   gamepadLookSensitivity: 120
   minPitch: -80
   maxPitch: 80
-  moveSpeed: 6.5
+  moveSpeed: 7
   gravity: -18
+  snowSinkDepth: 0.28
+  maxSnowClimbSlope: 1.25
+  maxSnowStepUp: 0.6
+  snowSnapDownDistance: 0.45
 --- !u!114 &693757857021849817
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -204,7 +208,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   originMode: 0
   raycastCamera: {fileID: 4136464452533048085}
-  reachDistance: 4.2
+  reachDistance: 4.5
   groundLayerMask:
     serializedVersion: 2
     m_Bits: 256
@@ -233,10 +237,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   maxTemperature: 100
   currentTemperature: 100
-  baseColdDrainPerSecond: 2.75
+  baseColdDrainPerSecond: 2.4
   warehouseCenter: {x: 0, y: 0, z: -6}
-  distanceDrainMinMeters: 12
-  distanceDrainMaxMeters: 46
+  distanceDrainMinMeters: 14
+  distanceDrainMaxMeters: 130
   maxDistanceDrainMultiplier: 1.55
   truckColdDrainMultiplier: 0.65
   rescuePosition: {x: 0, y: 0.05, z: -7.2}

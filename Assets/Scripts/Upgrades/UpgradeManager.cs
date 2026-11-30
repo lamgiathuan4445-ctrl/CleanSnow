@@ -269,14 +269,14 @@ namespace CleanSnow.Upgrades
 
         public float GetCurrentBagCapacity()
         {
-            float baseCap = config != null ? config.baseBagCapacity : 22f;
+            float baseCap = config != null ? config.baseBagCapacity : 28f;
             float bonus = config != null ? CapacityLevel * config.capacitySpec.bonusPerLevel : 0f;
             return baseCap + bonus;
         }
 
         public float GetCurrentMoveSpeed()
         {
-            float baseSpeed = config != null ? config.baseMoveSpeed : 6.5f;
+            float baseSpeed = config != null ? config.baseMoveSpeed : 7.0f;
             float bonus = config != null ? SpeedLevel * config.speedSpec.bonusPerLevel : 0f;
             return baseSpeed + bonus;
         }
@@ -296,7 +296,7 @@ namespace CleanSnow.Upgrades
             if (playerClearer != null)
             {
                 bool isCone = CurrentTool != null && CurrentTool.clearingShape == "Cone";
-                float reach = isCone ? 5.2f : 4.2f;
+                float reach = isCone ? 5.5f : 4.5f;
                 playerClearer.SetToolProfile(GetCurrentClearingRadius(), GetCurrentClearPower(), reach, isCone);
             }
 

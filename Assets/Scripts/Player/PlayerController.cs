@@ -19,7 +19,7 @@ namespace CleanSnow.Player
         [SerializeField] private float maxPitch = 80f;
 
         [Header("Movement")]
-        [SerializeField] private float moveSpeed = 6.5f;
+        [SerializeField] private float moveSpeed = 7.0f;
         [SerializeField] private float gravity = -18f;
 
         [Header("Snow Surface (snow hills are solid, like packed sand)")]
@@ -94,8 +94,8 @@ namespace CleanSnow.Player
             if (look.sqrMagnitude <= 0.000001f)
                 return;
 
-            bool isPointer = lookAction.activeControl?.device is Pointer;
-            float scale = isPointer ? mouseSensitivity : gamepadLookSensitivity * Time.deltaTime;
+            bool isGamepad = lookAction.activeControl?.device is Gamepad;
+            float scale = isGamepad ? gamepadLookSensitivity * Time.deltaTime : mouseSensitivity;
 
             float yaw = look.x * scale;
             float pitchDelta = look.y * scale;

@@ -40,10 +40,10 @@ namespace CleanSnow.Snow
         }
 
         [Header("Chunked Deformable Mesh")]
-        [SerializeField] private float mapSize = 128f;
-        [SerializeField] private int chunksPerSide = 16;
+        [SerializeField] private float mapSize = 160f;
+        [SerializeField] private int chunksPerSide = 20;
         [SerializeField] private int quadsPerChunk = 14;
-        [SerializeField] private Vector3 mapOriginOffset = new Vector3(-64f, 0f, -24f);
+        [SerializeField] private Vector3 mapOriginOffset = new Vector3(-80f, 0f, -32f);
         [SerializeField] private Material snowMaterial;
         [SerializeField] private Transform chunksRoot;
 
@@ -52,24 +52,24 @@ namespace CleanSnow.Snow
         [SerializeField] private float baseClearRadius = 0f;
         [SerializeField] private float baseEdgeTransition = 2.2f;
         [SerializeField] private float innerHeightMin = 0.40f;
-        [SerializeField] private float innerHeightMax = 0.68f;
-        [SerializeField] private float outerBaseHeightMin = 0.72f;
-        [SerializeField] private float outerBaseHeightMax = 1.15f;
-        [SerializeField] private float primaryNoiseScale = 0.052f;
-        [SerializeField] private float detailNoiseScale = 0.135f;
+        [SerializeField] private float innerHeightMax = 0.70f;
+        [SerializeField] private float outerBaseHeightMin = 0.75f;
+        [SerializeField] private float outerBaseHeightMax = 1.25f;
+        [SerializeField] private float primaryNoiseScale = 0.032f;
+        [SerializeField] private float detailNoiseScale = 0.075f;
         [SerializeField] private Vector2 noiseOffset = new Vector2(17.3f, 41.7f);
         [SerializeField] private SnowMountainPeak[] mountainPeaks;
 
         [Header("Carving, Anti Z-Fighting, Mountain Value & Completion")]
-        [SerializeField] private float clearedHeightThreshold = 0.01f;
-        [SerializeField] private float buriedVisualY = -0.08f;
+        [SerializeField] private float clearedHeightThreshold = 0.02f;
+        [SerializeField] private float buriedVisualY = -0.12f;
         [SerializeField] private float verticalDigScale = 0.65f;
         [SerializeField] private float snowUnitsPerCubicMeter = 1.6f;
         [SerializeField] private float autoCompleteThresholdPercent = 98.5f;
 
         [Header("Vertex Color Shading (Linear Calibrated)")]
         [SerializeField] private Color snowCrestColor = Color.white;
-        [SerializeField] private Color snowIceTintColor = new Color(0.75f, 0.88f, 1.0f, 1f);
+        [SerializeField] private Color snowIceTintColor = new Color(0.76f, 0.89f, 1.0f, 1f);
 
         [Header("Indoor Exclusion & Safe Zones")]
         [SerializeField] private ExclusionBox[] indoorExclusionBoxes;
@@ -82,6 +82,7 @@ namespace CleanSnow.Snow
         private float[] currentHeights;
         private SnowChunk[,] chunks;
         private bool[,] dirtyChunks;
+        private bool hasDirtyChunks;
         private readonly List<SnowChunk> activeChunks = new List<SnowChunk>();
 
         private int lastReportedTenths = -1;
@@ -126,17 +127,18 @@ namespace CleanSnow.Snow
 
         public void EnsureDefaultMountains()
         {
-            if (mountainPeaks != null && mountainPeaks.Length >= 4)
+            if (mountainPeaks != null && mountainPeaks.Length >= 6)
                 return;
 
             mountainPeaks = new SnowMountainPeak[]
             {
-                new SnowMountainPeak { label = "Peak_FarNorth", centerXZ = new Vector2(0f, 86f), peakHeight = 6.5f, radius = 22f },
-                new SnowMountainPeak { label = "Peak_NE", centerXZ = new Vector2(38f, 72f), peakHeight = 6.2f, radius = 21f },
-                new SnowMountainPeak { label = "Peak_NW", centerXZ = new Vector2(-36f, 68f), peakHeight = 5.6f, radius = 19f },
-                new SnowMountainPeak { label = "Peak_East", centerXZ = new Vector2(42f, 26f), peakHeight = 4.5f, radius = 17f },
-                new SnowMountainPeak { label = "Peak_West", centerXZ = new Vector2(-42f, 22f), peakHeight = 4.2f, radius = 16f },
-                new SnowMountainPeak { label = "Peak_MidRidge", centerXZ = new Vector2(-18f, 42f), peakHeight = 3.6f, radius = 14f }
+                new SnowMountainPeak { label = "Peak_TitanNorth", centerXZ = new Vector2(4f, 102f), peakHeight = 7.4f, radius = 26f },
+                new SnowMountainPeak { label = "Peak_GlacierNE", centerXZ = new Vector2(48f, 88f), peakHeight = 6.8f, radius = 24f },
+                new SnowMountainPeak { label = "Peak_GlacierNW", centerXZ = new Vector2(-48f, 82f), peakHeight = 6.4f, radius = 23f },
+                new SnowMountainPeak { label = "Peak_EastRidge", centerXZ = new Vector2(52f, 34f), peakHeight = 5.4f, radius = 20f },
+                new SnowMountainPeak { label = "Peak_WestRidge", centerXZ = new Vector2(-50f, 30f), peakHeight = 5.1f, radius = 19f },
+                new SnowMountainPeak { label = "Peak_MidDrift", centerXZ = new Vector2(-22f, 52f), peakHeight = 4.3f, radius = 16f },
+                new SnowMountainPeak { label = "Peak_SouthDrift", centerXZ = new Vector2(36f, -10f), peakHeight = 4.2f, radius = 15f }
             };
         }
 
@@ -276,18 +278,20 @@ namespace CleanSnow.Snow
             if (zoneMask <= 0.001f)
                 return 0f;
 
-            // Gentle snow near warehouse & ParkedCar (0..24m), deeper drifts farther out (24..65m).
-            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 65f, distFromBase));
+            // Gentle snow near warehouse & ParkedCar (0..22m), deeper wind-sculpted drifts farther out (22..75m).
+            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 75f, distFromBase));
             float minH = Mathf.Lerp(innerHeightMin, outerBaseHeightMin, radialT);
             float maxH = Mathf.Lerp(innerHeightMax, outerBaseHeightMax, radialT);
 
+            // 3-octave FBM Perlin Noise for natural wind-carved Snow Planet dunes.
             float n1 = Mathf.PerlinNoise((wx + noiseOffset.x) * primaryNoiseScale, (wz + noiseOffset.y) * primaryNoiseScale);
             float n2 = Mathf.PerlinNoise((wx - noiseOffset.y) * detailNoiseScale, (wz + noiseOffset.x) * detailNoiseScale);
-            float n = Mathf.Clamp01(n1 * 0.72f + n2 * 0.28f);
+            float n3 = Mathf.PerlinNoise((wx + noiseOffset.x * 2.1f) * 0.17f, (wz - noiseOffset.y * 1.6f) * 0.17f);
+            float n = Mathf.Clamp01(n1 * 0.58f + n2 * 0.28f + n3 * 0.14f);
 
             float baseHeight = Mathf.Lerp(minH, maxH, n);
 
-            // Additive Gaussian snow mountains (3.5m - 6.5m) sculpted on the open mesh.
+            // Additive Gaussian snow mountains (4.2m - 7.4m) sculpted directly on deformable SnowChunks.
             float mountainContrib = 0f;
             if (mountainPeaks != null)
             {
@@ -306,10 +310,10 @@ namespace CleanSnow.Snow
                 }
             }
 
-            // Keep mountain base clear of immediate porch so front yard stays playable at 0.4m - 0.7m.
-            float porchClear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(12f, 24f, distFromBase));
+            // Keep mountain bases clear of warehouse & front porch so starting yard stays 0.4m - 0.7m.
+            float porchClear = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(14f, 26f, distFromBase));
             float height = (baseHeight + mountainContrib * porchClear) * zoneMask;
-            height = Mathf.Min(height, 6.6f);
+            height = Mathf.Min(height, 7.8f);
             return height < 0.05f ? 0f : height;
         }
 
@@ -494,8 +498,32 @@ namespace CleanSnow.Snow
             return rise > maxStepUp && rise / probeDist > maxClimbSlope;
         }
 
+        private void LateUpdate()
+        {
+            if (hasDirtyChunks)
+                FlushDirtyChunks();
+        }
+
+        public void FlushDirtyChunksNow()
+        {
+            FlushDirtyChunks();
+        }
+
+        public Vector3 GetSnowNormalAtWorldPos(Vector3 worldPos)
+        {
+            if (currentHeights == null || vertsPerSideGlobal <= 1)
+                return Vector3.up;
+
+            float eps = Mathf.Max(0.2f, vertexSpacing);
+            float hL = GetSnowHeightAtWorldPos(new Vector3(worldPos.x - eps, 0f, worldPos.z));
+            float hR = GetSnowHeightAtWorldPos(new Vector3(worldPos.x + eps, 0f, worldPos.z));
+            float hD = GetSnowHeightAtWorldPos(new Vector3(worldPos.x, 0f, worldPos.z - eps));
+            float hU = GetSnowHeightAtWorldPos(new Vector3(worldPos.x, 0f, worldPos.z + eps));
+            return new Vector3(hL - hR, 2f * eps, hD - hU).normalized;
+        }
+
         /// <summary>
-        /// Marches a ray through the heightfield snow mesh to hit elevated mountain walls & slopes accurately.
+        /// Marches a ray through the heightfield snow mesh in 0.15m steps to hit elevated mountain walls & slopes accurately.
         /// </summary>
         public bool RaycastSnowSurface(Ray ray, float maxDistance, out Vector3 hitPoint)
         {
@@ -503,25 +531,25 @@ namespace CleanSnow.Snow
             if (currentHeights == null || maxDistance <= 0.1f)
                 return false;
 
-            const float step = 0.20f;
-            float prevT = 0.25f;
+            const float step = 0.15f;
+            float prevT = 0.0f;
 
-            for (float t = 0.30f; t <= maxDistance + 0.001f; t += step)
+            for (float t = step; t <= maxDistance + 0.001f; t += step)
             {
                 float sampleT = Mathf.Min(t, maxDistance);
                 Vector3 p = ray.origin + ray.direction * sampleT;
                 float snowH = GetSnowHeightAtWorldPos(p);
 
-                if (snowH > clearedHeightThreshold && p.y <= snowH + 0.08f)
+                if (snowH > clearedHeightThreshold && p.y <= snowH + 0.06f)
                 {
                     float lo = prevT;
                     float hi = sampleT;
-                    for (int iter = 0; iter < 4; iter++)
+                    for (int iter = 0; iter < 5; iter++)
                     {
                         float mid = 0.5f * (lo + hi);
                         Vector3 pm = ray.origin + ray.direction * mid;
                         float hm = GetSnowHeightAtWorldPos(pm);
-                        if (hm > clearedHeightThreshold && pm.y <= hm + 0.04f)
+                        if (hm > clearedHeightThreshold && pm.y <= hm + 0.03f)
                             hi = mid;
                         else
                             lo = mid;
@@ -651,8 +679,8 @@ namespace CleanSnow.Snow
                         continue;
 
                     // Taller mountain snow carves faster vertically and awards richer weighted Coin yield.
-                    float heightDigBoost = 1.0f + Mathf.Clamp01((curH - 0.8f) / 3.5f) * 1.45f;
-                    float heightValueMult = 1.0f + Mathf.Clamp01((curH - 0.65f) / 4.2f) * 2.5f;
+                    float heightDigBoost = 1.0f + Mathf.Clamp01((curH - 0.8f) / 4.5f) * 1.65f;
+                    float heightValueMult = 1.0f + Mathf.Clamp01((curH - 0.65f) / 5.0f) * 2.6f;
 
                     float desiredDh = baseDepthCarve * shapeWeight * heightDigBoost;
                     float maxPossibleDh = (maxAllowedAmount - totalCollected) / snowFactor;
@@ -701,7 +729,6 @@ namespace CleanSnow.Snow
 
             if (anyModified)
             {
-                FlushDirtyChunks();
                 lastHitWorldPos = bestHitXZ;
 
                 if (!IsMapCompleted && ClearedPercent >= autoCompleteThresholdPercent)
@@ -772,6 +799,7 @@ namespace CleanSnow.Snow
         private void CompleteWholeMap100Percent()
         {
             IsMapCompleted = true;
+            hasDirtyChunks = false;
             RemainingSnow = 0f;
             ActiveSnowVertexCount = 0;
 
@@ -880,7 +908,10 @@ namespace CleanSnow.Snow
                     for (int cz = minCz; cz <= maxCz; cz++)
                     {
                         for (int cx = minCx; cx <= maxCx; cx++)
+                        {
                             dirtyChunks[cx, cz] = true;
+                            hasDirtyChunks = true;
+                        }
                     }
                 }
             }
@@ -888,6 +919,10 @@ namespace CleanSnow.Snow
 
         private void FlushDirtyChunks()
         {
+            hasDirtyChunks = false;
+            if (dirtyChunks == null || chunks == null)
+                return;
+
             for (int cz = 0; cz < chunksPerSide; cz++)
             {
                 for (int cx = 0; cx < chunksPerSide; cx++)

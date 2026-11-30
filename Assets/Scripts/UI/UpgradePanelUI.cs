@@ -95,8 +95,22 @@ namespace CleanSnow.UI
         {
             if (UpgradeManager.Instance != null)
             {
+                UpgradeManager.Instance.OnCoinsChanged -= HandleCoinsChanged;
                 UpgradeManager.Instance.OnCoinsChanged += HandleCoinsChanged;
+                UpgradeManager.Instance.OnUpgradesChanged -= RefreshUI;
                 UpgradeManager.Instance.OnUpgradesChanged += RefreshUI;
+            }
+        }
+
+        private void Start()
+        {
+            if (UpgradeManager.Instance != null)
+            {
+                UpgradeManager.Instance.OnCoinsChanged -= HandleCoinsChanged;
+                UpgradeManager.Instance.OnCoinsChanged += HandleCoinsChanged;
+                UpgradeManager.Instance.OnUpgradesChanged -= RefreshUI;
+                UpgradeManager.Instance.OnUpgradesChanged += RefreshUI;
+                RefreshUI();
             }
         }
 
