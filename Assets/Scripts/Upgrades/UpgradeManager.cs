@@ -43,6 +43,7 @@ namespace CleanSnow.Upgrades
         [SerializeField] private SnowClearerAgent playerClearer;
         [SerializeField] private SnowContainer playerSnowContainer;
         [SerializeField] private PlayerToolVisual playerToolVisual;
+        [SerializeField] private FPPViewmodelController fppViewmodel;
         [SerializeField] private PlayerTemperature playerTemperature;
 
         [Header("Automation, Vehicles & Heat Beacons")]
@@ -138,6 +139,29 @@ namespace CleanSnow.Upgrades
 
             if (kb.fKey.wasPressedThisFrame)
                 TryPlaceHeatBeacon();
+
+            if (Mouse.current != null)
+            {
+                float scrollY = Mouse.current.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.5f)
+                    CycleUnlockedTool(scrollY > 0f ? -1 : 1);
+            }
+        }
+
+        private void CycleUnlockedTool(int step)
+        {
+            int count = GetToolCount();
+            if (count <= 1) return;
+
+            for (int offset = 1; offset < count; offset++)
+            {
+                int candidate = (CurrentToolIndex + step * offset + count * 4) % count;
+                if (IsToolUnlocked(candidate))
+                {
+                    EquipTool(candidate);
+                    return;
+                }
+            }
         }
 
         private void TrySwitchToolByHotkey(int index)
@@ -676,6 +700,9 @@ namespace CleanSnow.Upgrades
 
             if (playerToolVisual != null && CurrentTool != null)
                 playerToolVisual.SetTool(CurrentTool.toolId);
+
+            if (fppViewmodel != null && CurrentTool != null)
+                fppViewmodel.SetTool(CurrentTool.toolId);
 
             if (playerTemperature == null && playerController != null)
                 playerTemperature = playerController.GetComponent<PlayerTemperature>();

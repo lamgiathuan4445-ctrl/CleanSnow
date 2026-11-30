@@ -334,7 +334,6 @@ namespace CleanSnow.UI
 
             RefreshQuickSellStrip(mgr);
             BuildActiveTabModels(mgr);
-            AssignRecommendedBadge();
             BindCards();
             RefreshFooterFallback();
         }

@@ -521,4 +521,25 @@ Assets/
   - [x] Bổ sung hiệu ứng phóng to `1.03x` + đổi viền vàng `#F5B82E` khi hover, nảy nút khi mua thành công, rung ngang thẻ khi bấm món khóa/thiếu tiền và bật bong bóng thoại tiếng Việt ở mép trái Shop (tự ẩn sau `2s`).
 - [x] **5. Kiểm thử Play Mode & Console Unity (`0` lỗi, `0` cảnh báo)**
   - [x] Đã kiểm chứng đầy đủ trong Play Mode (Quick-Sell, 3 tab lưới, hover Footer, bong bóng thoại khóa cấp, nâng cấp `DigPower` + `SnowBot`, đóng Shop khóa chuột mượt) và kiểm tra trực quan 4 ảnh Game View (`compilationFailed: false`, `consoleErrors: 0`, `consoleWarnings: 0`).
-- [ ] **6. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp giao diện Tactile Card Shop**
+- [x] **6. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp giao diện Tactile Card Shop** *(Đã tiếp tục hoàn thiện đợt Nặn Tay FPP, 5 Dụng Cụ, Bàn Chế Tạo Blender & Tút Lại UI/UX Indie bên dưới)*
+
+---
+
+### Nặn Lại Dụng Cụ, Tay FPP, Bàn Chế Tạo Blender MCP & Tút Lại UI/UX Chuẩn Indie *(Đã hoàn tất & kiểm thử Play Mode)*
+
+- [x] **Bước 0 — Checkpoint GitHub trước khi chỉnh sửa**
+  - [x] Commit và push lên `origin main` với message `"Checkpoint before Blender Artisanal Tools, Workbench and Crafted UI Overhaul"` (`13fa03a`).
+- [x] **1. Nặn lại Tay FPP & 5 Dụng Cụ thực tế bằng Blender 5.3 MCP**
+  - [x] Xuất vào `Assets/Models/Tools/` (bevel cạnh, smooth normal có chủ đích, origin tại khớp tay cầm): [FPP_WinterArms.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Tools/FPP_WinterArms.fbx) (tách riêng `LeftArm` & `RightArm` áo phao cam, cổ tay len, găng tay có ngón cái & đệm da), [Tool_SnowShovel.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Tools/Tool_SnowShovel.fbx), [Tool_WidePusher.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Tools/Tool_WidePusher.fbx), [Tool_SnowBlower.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Tools/Tool_SnowBlower.fbx) (nòng rỗng + lưới hút + cánh quạt tuabin), [Tool_ThermalMelter.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Tools/Tool_ThermalMelter.fbx) (nòng khò rỗng + lõi gốm phát sáng cam + bình khí & dây ống).
+- [x] **2. Nâng cấp cảm giác cầm nắm & Hoạt ảnh FPP (`FPPViewmodelController.cs`)**
+  - [x] Tạo [FPPViewmodelController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/FPPViewmodelController.cs) gắn trên `Player.prefab` (`FPPViewmodelRig`), điều khiển độc lập 2 cánh tay `LeftArm`/`RightArm` theo từng dụng cụ, hỗ trợ Mouse Sway, Walk Bob hình số 8, Tool Swap nảy mượt, đào 3 pha kèm `hitstop 0.04s` cho Xẻng và độ giật recoil + hạt cho Máy thổi / Súng khò; hỗ trợ đổi công cụ bằng phím `1–5` và **cuộn chuột** trong [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs).
+- [x] **3. Dựng Bàn Chế Tạo Bắc Cực (`ArcticWorkbench.fbx`) & Camera Focus UX**
+  - [x] Dựng [ArcticWorkbench.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Props/ArcticWorkbench.fbx) (mặt bàn ván gỗ + thảm cao su, khung thép chữ H, bảng treo pegboard có cờ lê/dây cáp/bình dầu/găng dự phòng, đèn bàn khớp gập chiếu sáng ấm, máy tính Bắc Cực màn hình xanh băng, thùng tiếp tế dưới gầm).
+  - [x] Tạo [ArcticWorkbench.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/ArcticWorkbench.cs) thay thế `UpgradePad`: chỉ hiện gợi ý `[E] Mở Trạm Chế Tạo` khi đứng gần & nhìn vào bàn (`2.8m`), bấm `E` camera lướt mượt (`SmoothDamp`) sang góc ngắm bàn bên trái trong khi mở Shop bên phải, đóng bằng `E` / `ESC` / `X` trả camera & khóa chuột tức thì.
+- [x] **4. Render Icon 3D Studio Blender & Tút lại UI/UX Indie (`TactileButton.cs`, `HUDController.cs`)**
+  - [x] Render `512×512` RGBA nền trong suốt với ánh sáng 3 điểm Key + Fill + Rim trực tiếp từ Blender 5.3 vào `Assets/UI/Icons/` cho bộ công cụ, `SnowBot` và `HeatBeacon`.
+  - [x] Tạo [TactileButton.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/TactileButton.cs) (lún mặt nút `3.5px` xuống bóng đáy navy khi bấm), tinh chỉnh padding thẻ Shop (`12–14px`), thêm viền xanh lá cho thẻ `ĐANG DÙNG` (`UI_CardEquipped.png`), bỏ badge thừa.
+  - [x] Đồng bộ toàn bộ HUD sang tông kem ấm / xanh navy / vàng cam: Coin Pill góc trên trái nhảy số mượt, thanh tiến độ mảnh có vạch `25%–50%–75%`, thẻ túi tuyết & thân nhiệt có icon góc dưới trái, và thanh Hotbar 5 ô công cụ góc dưới phải.
+- [x] **5. Kiểm thử Play Mode, Console (`0` lỗi, `0` cảnh báo) & Chụp 2 ảnh Game View**
+  - [x] Đã kiểm chứng Play Mode toàn bộ hệ thống (`FPPViewmodelController`, 5 công cụ, `ArcticWorkbench` lướt camera, Shop & khóa chuột), kiểm tra trực quan 2 ảnh Game View (`verify_overhaul_outdoor.png`, `verify_overhaul_workbench.png`) và xác nhận Console sạch (`compilationFailed: false`, `consoleErrors: 0`, `consoleWarnings: 0`).
+- [ ] **6. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp**

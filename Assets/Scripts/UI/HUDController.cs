@@ -14,6 +14,15 @@ namespace CleanSnow.UI
     /// </summary>
     public class HUDController : MonoBehaviour
     {
+        [System.Serializable]
+        public struct HotbarSlotWidgets
+        {
+            public UnityEngine.UI.Image background;
+            public UnityEngine.UI.Image icon;
+            public UnityEngine.UI.Image lockIcon;
+            public TMP_Text keyLabel;
+        }
+
         [Header("Top HUD")]
         [SerializeField] private TMP_Text snowPercentText;
         [SerializeField] private TMP_Text coinsText;
@@ -73,6 +82,13 @@ namespace CleanSnow.UI
         [SerializeField] private GameObject eventBannerObject;
         [SerializeField] private TMP_Text eventBannerText;
 
+        [Header("Bottom-Right Tool Hotbar")]
+        [SerializeField] private GameObject hotbarRoot;
+        [SerializeField] private HotbarSlotWidgets[] hotbarSlots;
+        [SerializeField] private Sprite hotbarActiveSprite;
+        [SerializeField] private Sprite hotbarNormalSprite;
+        [SerializeField] private Sprite hotbarLockedSprite;
+
         private SnowContainer trackedSnowContainer;
         private string trackedContainerLabel = "Túi tuyết";
         private float targetBagRatio;
@@ -81,6 +97,8 @@ namespace CleanSnow.UI
         private float latestTemperature = 100f;
         private bool latestIsWarm = true;
         private int lastCoins = -1;
+        private float displayedCoins;
+        private int lastDisplayedCoinInt = -1;
         private float toastHideTimer;
         private float eventBannerTimer;
         private Coroutine freezeFlashCoroutine;
@@ -225,6 +243,9 @@ namespace CleanSnow.UI
             if (openUpgradeButton != null)
                 openUpgradeButton.gameObject.SetActive(!shopOpen);
 
+            if (hotbarRoot != null)
+                hotbarRoot.SetActive(!shopOpen);
+
             if (missionText != null && missionText.transform.parent != null && missionText.transform.parent != rootT)
                 missionText.transform.parent.gameObject.SetActive(!shopOpen);
         }
@@ -265,6 +286,17 @@ namespace CleanSnow.UI
 
             if (totalProgressSlider != null && Mathf.Abs(totalProgressSlider.value - targetProgressRatio) > 0.001f)
                 totalProgressSlider.value = Mathf.Lerp(totalProgressSlider.value, targetProgressRatio, Time.deltaTime * 10f);
+
+            if (lastCoins >= 0 && Mathf.Abs(displayedCoins - lastCoins) > 0.4f && coinsText != null)
+            {
+                displayedCoins = Mathf.MoveTowards(displayedCoins, lastCoins, Mathf.Max(25f, Mathf.Abs(lastCoins - displayedCoins) * 10f) * Time.unscaledDeltaTime);
+                int rounded = Mathf.RoundToInt(displayedCoins);
+                if (rounded != lastDisplayedCoinInt)
+                {
+                    lastDisplayedCoinInt = rounded;
+                    coinsText.text = $"${rounded:N0}";
+                }
+            }
 
             UpdateFrostAndColdFeedback();
 
@@ -309,7 +341,7 @@ namespace CleanSnow.UI
             targetProgressRatio = clamped / 100f;
 
             if (snowPercentText != null)
-                snowPercentText.text = $"TIẾN ĐỘ DỌN TUYẾT: {clamped:F1}% / 100%";
+                snowPercentText.text = $"DỌN TUYẾT: {clamped:F1}%";
 
             if (totalProgressFillImage != null)
                 totalProgressFillImage.color = clamped >= 99.95f ? progressCompleteColor : progressNormalColor;
@@ -319,9 +351,22 @@ namespace CleanSnow.UI
         {
             if (coinsText != null)
             {
-                coinsText.text = $"Tiền: {coins} Xu";
-                if (lastCoins >= 0 && coins > lastCoins)
+                if (lastCoins < 0)
+                {
+                    displayedCoins = coins;
+                    lastDisplayedCoinInt = coins;
+                    coinsText.text = $"${coins:N0}";
+                }
+                else if (coins > lastCoins)
+                {
                     FeedbackManager.Instance?.PunchScale(coinsText.transform, 1.15f, 0.16f);
+                }
+                else if (coins < lastCoins)
+                {
+                    displayedCoins = coins;
+                    lastDisplayedCoinInt = coins;
+                    coinsText.text = $"${coins:N0}";
+                }
             }
 
             lastCoins = coins;
@@ -361,8 +406,40 @@ namespace CleanSnow.UI
                 int purchased = UpgradeManager.Instance.HeatBeaconsPurchased;
                 int maxCount = UpgradeManager.Instance.MaxHeatBeacons;
                 heatBeaconCountText.text = purchased > 0
-                    ? $"Cột sưởi [F]: {avail} / {purchased}"
-                    : $"Cột sưởi [F]: 0 / {maxCount}";
+                    ? $"[F] Cột sưởi: {avail}/{purchased}"
+                    : $"[F] Cột sưởi: 0/{maxCount}";
+            }
+
+            if (hotbarSlots != null)
+            {
+                for (int i = 0; i < hotbarSlots.Length; i++)
+                {
+                    HotbarSlotWidgets slot = hotbarSlots[i];
+                    ToolData tool = UpgradeManager.Instance.GetTool(i);
+                    bool unlocked = UpgradeManager.Instance.IsToolUnlocked(i);
+                    bool equipped = UpgradeManager.Instance.IsToolEquipped(i);
+
+                    if (slot.background != null)
+                    {
+                        slot.background.sprite = equipped
+                            ? (hotbarActiveSprite != null ? hotbarActiveSprite : hotbarNormalSprite)
+                            : (unlocked ? hotbarNormalSprite : (hotbarLockedSprite != null ? hotbarLockedSprite : hotbarNormalSprite));
+                        slot.background.color = Color.white;
+                    }
+
+                    if (slot.icon != null)
+                    {
+                        slot.icon.sprite = tool != null ? tool.icon : null;
+                        slot.icon.enabled = slot.icon.sprite != null;
+                        slot.icon.color = unlocked ? Color.white : new Color(0.55f, 0.62f, 0.72f, 0.55f);
+                    }
+
+                    if (slot.lockIcon != null)
+                        slot.lockIcon.gameObject.SetActive(!unlocked);
+
+                    if (slot.keyLabel != null)
+                        slot.keyLabel.text = $"{i + 1}";
+                }
             }
         }
 

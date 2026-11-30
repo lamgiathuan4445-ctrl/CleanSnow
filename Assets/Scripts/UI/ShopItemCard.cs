@@ -40,6 +40,7 @@ namespace CleanSnow.UI
         [SerializeField] private Sprite cardNormalSprite;
         [SerializeField] private Sprite cardHoverSprite;
         [SerializeField] private Sprite cardLockedSprite;
+        [SerializeField] private Sprite cardEquippedSprite;
         [SerializeField] private Sprite btnCreamSprite;
         [SerializeField] private Sprite btnGoldSprite;
         [SerializeField] private Sprite btnLockedSprite;
@@ -215,18 +216,25 @@ namespace CleanSnow.UI
                 {
                     case ButtonVisualState.Equipped:
                         actionButtonBg.sprite = btnEquippedSprite != null ? btnEquippedSprite : btnCreamSprite;
+                        actionButtonBg.color = Color.white;
                         break;
                     case ButtonVisualState.EquipReady:
                         actionButtonBg.sprite = btnGoldSprite != null ? btnGoldSprite : btnCreamSprite;
+                        actionButtonBg.color = Color.white;
                         break;
                     case ButtonVisualState.Locked:
                         actionButtonBg.sprite = btnLockedSprite != null ? btnLockedSprite : btnCreamSprite;
+                        actionButtonBg.color = Color.white;
+                        break;
+                    case ButtonVisualState.Unaffordable:
+                        actionButtonBg.sprite = btnCreamSprite;
+                        actionButtonBg.color = new Color(1f, 1f, 1f, 0.72f);
                         break;
                     default:
                         actionButtonBg.sprite = btnCreamSprite;
+                        actionButtonBg.color = Color.white;
                         break;
                 }
-                actionButtonBg.color = Color.white;
             }
 
             if (actionLabelText != null)
@@ -260,6 +268,8 @@ namespace CleanSnow.UI
 
             if (isHovered && cardHoverSprite != null)
                 cardBackground.sprite = cardHoverSprite;
+            else if (currentState == ButtonVisualState.Equipped && cardEquippedSprite != null)
+                cardBackground.sprite = cardEquippedSprite;
             else if (currentState == ButtonVisualState.Locked && cardLockedSprite != null)
                 cardBackground.sprite = cardLockedSprite;
             else if (cardNormalSprite != null)
