@@ -53,12 +53,15 @@ namespace CleanSnow.Upgrades
         [SerializeField] private HUDController hudController;
         [SerializeField] private int truckUnlockCost = 260;
         [SerializeField] private int maxHeatBeacons = 3;
-        [SerializeField] private int[] heatBeaconCosts = { 200, 400, 700 };
+        [SerializeField] private int[] heatBeaconCosts = { 40, 160, 550 };
+
+        public const double BasePricePerSnowball = 0.10;
 
         private readonly HashSet<string> unlockedToolIds = new HashSet<string>();
         private readonly List<HeatBeacon> placedBeacons = new List<HeatBeacon>();
 
-        public int Coins { get; private set; }
+        public double Money { get; private set; }
+        public int Coins => Mathf.FloorToInt((float)(Money + 0.0001));
         public int CurrentToolIndex { get; private set; }
         public ToolData CurrentTool { get; private set; }
         public ToolData SnowShovelTool => GetTool(1) ?? snowShovelTool;
@@ -83,6 +86,7 @@ namespace CleanSnow.Upgrades
         public int MaxHeatBeacons => maxHeatBeacons;
 
         public event Action<int> OnCoinsChanged;
+        public event Action<double> OnMoneyChanged;
         public event Action OnUpgradesChanged;
 
         private void Awake()
@@ -118,8 +122,7 @@ namespace CleanSnow.Upgrades
                 hudController = FindFirstObjectByType<HUDController>();
 
             ApplyStatsToPlayer();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
         }
 
         private void Update()
@@ -216,56 +219,85 @@ namespace CleanSnow.Upgrades
             return index <= 0 || IsToolUnlocked(index - 1);
         }
 
-        public int EstimateBagSellCoins()
+        public static string FormatMoney(double amount)
         {
-            if (playerSnowContainer == null || playerSnowContainer.IsEmpty)
-                return 0;
-
-            return Mathf.Max(1, Mathf.RoundToInt(playerSnowContainer.CurrentSnow * 2f));
+            double rounded = Math.Round(Math.Max(0.0, amount), 1, MidpointRounding.AwayFromZero);
+            double frac = Math.Abs(rounded - Math.Round(rounded));
+            if (frac < 0.05)
+                return "$" + Math.Round(rounded).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            return "$" + rounded.ToString("N1", System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        public int SellAllPlayerSnow()
+        public bool CanAfford(double cost) => Money + 0.0001 >= cost;
+
+        public double EstimateBagSellMoney()
         {
             if (playerSnowContainer == null || playerSnowContainer.IsEmpty)
-                return 0;
+                return 0.0;
+
+            return Math.Round(playerSnowContainer.CurrentSnow * BasePricePerSnowball, 1, MidpointRounding.AwayFromZero);
+        }
+
+        public int EstimateBagSellCoins() => Mathf.FloorToInt((float)(EstimateBagSellMoney() + 0.0001));
+
+        public double SellAllPlayerSnow()
+        {
+            if (playerSnowContainer == null || playerSnowContainer.IsEmpty)
+                return 0.0;
 
             float withdrawn = playerSnowContainer.WithdrawSnowWithValue(playerSnowContainer.CurrentSnow, out float weightedValue);
             if (withdrawn <= 0f)
-                return 0;
+                return 0.0;
 
-            int earned = weightedValue > 0.001f ? Mathf.Max(1, Mathf.FloorToInt(weightedValue * 2f + 0.5f)) : 0;
-            if (earned > 0)
+            double earned = Math.Round(weightedValue * BasePricePerSnowball, 1, MidpointRounding.AwayFromZero);
+            if (earned < 0.1 && withdrawn >= 0.5f)
+                earned = 0.1;
+
+            if (earned > 0.0)
             {
-                AddCoins(earned);
+                AddMoney(earned);
                 AudioManager.Instance?.PlayCoinDeposit();
             }
 
             return earned;
         }
 
+        public void AddMoney(double amount)
+        {
+            if (amount <= 0.0001)
+                return;
+
+            Money = Math.Round(Money + amount, 2, MidpointRounding.AwayFromZero);
+            NotifyMoneyChanged();
+        }
+
         public void AddCoins(int amount)
         {
             if (amount <= 0)
                 return;
-
-            Coins += amount;
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            AddMoney(amount);
         }
 
-        public bool TrySpendCoins(int amount)
+        public bool TrySpendMoney(double amount)
         {
-            if (amount < 0 || Coins < amount)
+            if (amount < 0.0 || !CanAfford(amount))
                 return false;
 
-            if (amount > 0)
+            if (amount > 0.0)
             {
-                Coins -= amount;
-                OnCoinsChanged?.Invoke(Coins);
-                OnUpgradesChanged?.Invoke();
+                Money = Math.Max(0.0, Math.Round(Money - amount, 2, MidpointRounding.AwayFromZero));
+                NotifyMoneyChanged();
             }
-
             return true;
+        }
+
+        public bool TrySpendCoins(int amount) => TrySpendMoney(amount);
+
+        private void NotifyMoneyChanged()
+        {
+            OnMoneyChanged?.Invoke(Money);
+            OnCoinsChanged?.Invoke(Coins);
+            OnUpgradesChanged?.Invoke();
         }
 
         public bool TryBuyOrEquipTool(int index) => TryBuyOrEquipTool(index, out _);
@@ -292,13 +324,13 @@ namespace CleanSnow.Upgrades
                 return false;
             }
 
-            if (Coins < tool.unlockCost)
+            if (!CanAfford(tool.unlockCost))
             {
                 result = ShopActionResult.InsufficientCoins;
                 return false;
             }
 
-            Coins -= tool.unlockCost;
+            Money = Math.Max(0.0, Math.Round(Money - tool.unlockCost, 2, MidpointRounding.AwayFromZero));
             unlockedToolIds.Add(tool.toolId);
             CurrentToolIndex = index;
             CurrentTool = tool;
@@ -306,8 +338,7 @@ namespace CleanSnow.Upgrades
             ApplyStatsToPlayer();
             AudioManager.Instance?.PlayUpgradeBuy();
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
             result = ShopActionResult.Success;
             return true;
         }
@@ -362,7 +393,7 @@ namespace CleanSnow.Upgrades
             }
 
             int cost = robotSpawner.GetNextRobotCost();
-            if (Coins < cost)
+            if (!CanAfford(cost))
             {
                 result = ShopActionResult.InsufficientCoins;
                 return false;
@@ -374,11 +405,10 @@ namespace CleanSnow.Upgrades
                 return false;
             }
 
-            Coins -= cost;
+            Money = Math.Max(0.0, Math.Round(Money - cost, 2, MidpointRounding.AwayFromZero));
             AudioManager.Instance?.PlayUpgradeBuy();
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
             result = ShopActionResult.Success;
             return true;
         }
@@ -406,17 +436,16 @@ namespace CleanSnow.Upgrades
             }
 
             int cost = robotSpawner.GetNextSpeedCost();
-            if (Coins < cost)
+            if (!CanAfford(cost))
             {
                 result = ShopActionResult.InsufficientCoins;
                 return false;
             }
 
-            Coins -= cost;
+            Money = Math.Max(0.0, Math.Round(Money - cost, 2, MidpointRounding.AwayFromZero));
             robotSpawner.IncrementUpgradeLevel();
             AudioManager.Instance?.PlayUpgradeBuy();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
             result = ShopActionResult.Success;
             return true;
         }
@@ -443,18 +472,17 @@ namespace CleanSnow.Upgrades
             }
 
             int cost = GetNextHeatBeaconCost();
-            if (Coins < cost)
+            if (!CanAfford(cost))
             {
                 result = ShopActionResult.InsufficientCoins;
                 return false;
             }
 
-            Coins -= cost;
+            Money = Math.Max(0.0, Math.Round(Money - cost, 2, MidpointRounding.AwayFromZero));
             HeatBeaconsPurchased++;
             AudioManager.Instance?.PlayUpgradeBuy();
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
             result = ShopActionResult.Success;
             return true;
         }
@@ -526,19 +554,18 @@ namespace CleanSnow.Upgrades
                 return false;
             }
 
-            if (Coins < truckUnlockCost)
+            if (!CanAfford(truckUnlockCost))
             {
                 result = ShopActionResult.InsufficientCoins;
                 return false;
             }
 
-            Coins -= truckUnlockCost;
+            Money = Math.Max(0.0, Math.Round(Money - truckUnlockCost, 2, MidpointRounding.AwayFromZero));
             IsTruckUnlocked = true;
             snowPlowTruck.UnlockAndActivate();
             AudioManager.Instance?.PlayUpgradeBuy();
             FeedbackManager.Instance?.PlayToolUnlockFeedback();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
             result = ShopActionResult.Success;
             return true;
         }
@@ -556,13 +583,13 @@ namespace CleanSnow.Upgrades
             }
 
             int cost = spec.GetCostForLevel(level);
-            if (Coins < cost)
+            if (!CanAfford(cost))
             {
                 result = ShopActionResult.InsufficientCoins;
                 return false;
             }
 
-            Coins -= cost;
+            Money = Math.Max(0.0, Math.Round(Money - cost, 2, MidpointRounding.AwayFromZero));
             switch (type)
             {
                 case StatUpgradeType.DigPower:
@@ -584,8 +611,7 @@ namespace CleanSnow.Upgrades
 
             ApplyStatsToPlayer();
             AudioManager.Instance?.PlayUpgradeBuy();
-            OnCoinsChanged?.Invoke(Coins);
-            OnUpgradesChanged?.Invoke();
+            NotifyMoneyChanged();
             result = ShopActionResult.Success;
             return true;
         }
@@ -650,9 +676,10 @@ namespace CleanSnow.Upgrades
 
         public float GetCurrentBagCapacity()
         {
-            float baseCap = config != null ? config.baseBagCapacity : 28f;
-            float bonus = config != null ? CapacityLevel * config.capacitySpec.bonusPerLevel : 0f;
-            return baseCap + bonus;
+            float baseCap = config != null ? config.baseBagCapacity : 20f;
+            if (config != null)
+                return config.capacitySpec.GetCustomValueOrFallback(CapacityLevel, baseCap);
+            return baseCap;
         }
 
         public float GetCurrentMoveSpeed()

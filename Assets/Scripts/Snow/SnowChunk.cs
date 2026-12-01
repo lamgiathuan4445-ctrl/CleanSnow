@@ -119,8 +119,8 @@ namespace CleanSnow.Snow
             mesh.normals = normals;
             mesh.colors = colors;
             mesh.bounds = new Bounds(
-                new Vector3(chunkWorldSize * 0.5f, 4.2f, chunkWorldSize * 0.5f),
-                new Vector3(chunkWorldSize + 0.8f, 10.5f, chunkWorldSize + 0.8f));
+                new Vector3(chunkWorldSize * 0.5f, 7.0f, chunkWorldSize * 0.5f),
+                new Vector3(chunkWorldSize + 1.0f, 16.0f, chunkWorldSize + 1.0f));
 
             meshFilter.sharedMesh = mesh;
         }

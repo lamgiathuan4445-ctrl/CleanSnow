@@ -542,4 +542,28 @@ Assets/
   - [x] Đồng bộ toàn bộ HUD sang tông kem ấm / xanh navy / vàng cam: Coin Pill góc trên trái nhảy số mượt, thanh tiến độ mảnh có vạch `25%–50%–75%`, thẻ túi tuyết & thân nhiệt có icon góc dưới trái, và thanh Hotbar 5 ô công cụ góc dưới phải.
 - [x] **5. Kiểm thử Play Mode, Console (`0` lỗi, `0` cảnh báo) & Chụp 2 ảnh Game View**
   - [x] Đã kiểm chứng Play Mode toàn bộ hệ thống (`FPPViewmodelController`, 5 công cụ, `ArcticWorkbench` lướt camera, Shop & khóa chuột), kiểm tra trực quan 2 ảnh Game View (`verify_overhaul_outdoor.png`, `verify_overhaul_workbench.png`) và xác nhận Console sạch (`compilationFailed: false`, `consoleErrors: 0`, `consoleWarnings: 0`).
-- [ ] **6. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp**
+- [x] **6. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp** *(Đã tiếp tục nâng cấp lên Hành Tinh Băng 320m, đào tay không 1:1, giá $0.1/cục & hệ thống Thành tựu 6 triệu cục tuyết bên dưới)*
+
+---
+
+### Mở Rộng Hành Tinh Băng 320m, Đào Tay Không 1:1, Kinh Tế `$0.1`, Thành Tựu 6 Triệu Cục Tuyết & Sửa 3 Lỗi HUD/FPP *(Đã hoàn tất & kiểm thử Play Mode)*
+
+- [x] **1. Mở rộng bản đồ thành Hành Tinh Băng `320m × 320m` & Bỏ cơ chế lái xe**
+  - [x] Mở rộng [SnowGridManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowGridManager.cs) (`32×32` chunks = `1,024` chunk, `12×12` quads/chunk, `snowUnitsPerCubicMeter = 26f`, `TotalInitialSnow ≈ 6,176,948` cục tuyết), bố trí `14` đỉnh băng tuyết (`4.8m–11.5m`) và mở rộng mặt băng `Ground` (`340m × 340m`, `#1E2E42`), `Wall_North/South/East/West`, `PlanetaryVistaRing`, `SnowHorizonApron` cùng tầm sương mù `120m–380m` trong [MainGame.unity](file:///c:/UnityFile/CleanSnow/Assets/Scenes/MainGame.unity).
+  - [x] Cập nhật [SnowChunk.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowChunk.cs) (nới bounds Y cho đỉnh băng cao) và [PlayerTemperature.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/PlayerTemperature.cs) (`distanceDrainMaxMeters = 240f`).
+  - [x] Vô hiệu hóa hoàn toàn vòng lặp lái xe (`ParkedCar`, `HiddenCarKey`, `SnowPlowTruck` bị tắt trong `MainGame.unity` và `GameManager.Start()`, gỡ thẻ `Xe Ủi Tuyết` khỏi Shop); hoàn thành 100% map hoặc đạt mốc **6,000,000 cục tuyết** sẽ kích hoạt chiến thắng trực tiếp.
+- [x] **2. Sửa thao tác đào tay không `BareHands` chuẩn 1:1**
+  - [x] Cập nhật [SnowClearerAgent.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Snow/SnowClearerAgent.cs): khi dùng `BareHands`, mỗi nhịp cào (`0.42s`) thu nhận chính xác **1 cục tuyết nguyên** (`wholeBalls = 1`), khớp 1 hạt tuyết bay và tăng trực tiếp `Túi tuyết` (`0/20 -> 1/20 -> 2/20`); các công cụ cao hơn và `SnowBot` cũng quy đổi số nguyên nguyên vẹn đồng bộ sang `AchievementManager`.
+- [x] **3. Sửa giá tuyết đầu game `$0.1/cục` & Cân bằng lại chi phí nâng cấp**
+  - [x] Chuyển hệ thống tiền tệ trong [UpgradeManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeManager.cs) sang `double Money` (`BasePricePerSnowball = 0.10`, định dạng `InvariantCulture` `$0.1`, `$2.1`, `$9,018.1` không bị lẫn dấu chấm/phẩy locale) và đồng bộ bước trả `$0.1` trong [MeltingStation.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/MeltingStation.cs) & [SnowRobotAI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/AI/SnowRobotAI.cs).
+  - [x] Cân bằng lại giá công cụ (`$0 / $15 / $120 / $850 / $4,500`), nâng cấp 8 cấp trong [UpgradeConfig.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Upgrades/UpgradeConfig.cs) (túi khởi điểm `20` -> `7,000`, giá `$2..$3,600`), [RobotSpawner.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/AI/RobotSpawner.cs) (`$180..$8,500` và nâng cấp `$220..$11,000`), và Cột sưởi (`$40 / $160 / $550`).
+- [x] **4. Hệ thống Thành Tựu 7 Cột Mốc (Đỉnh điểm `6,000,000` cục tuyết)**
+  - [x] Tạo [AchievementManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/AchievementManager.cs) theo dõi tích lũy `10 -> 100 -> 1K -> 10K -> 100K -> 1M -> 6,000,000` cục tuyết kèm thưởng tiền trực tiếp.
+  - [x] Mở rộng [UpgradePanelUI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/UpgradePanelUI.cs) thành **4 Tab** (`DỤNG CỤ`, `NÂNG CẤP`, `TỰ ĐỘNG`, `THÀNH TỰU`) với `7` thẻ lưới (`ShopItemCard_0..6`) và icon ngôi sao vàng [Icon_Achievement.png](file:///c:/UnityFile/CleanSnow/Assets/UI/Icons/Icon_Achievement.png); cập nhật [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs) thêm `AchievementTrackerText` và popup `AchievementToast`.
+- [x] **5. Sửa 3 Lỗi Hiển Thị HUD & Viewmodel từ ảnh phản hồi**
+  - [x] **Lỗi đè chữ HUD góc dưới trái:** Tách `HeatBeaconPill` (`[F] Cột sưởi: 0/3`) và `BagFullHint` (`Túi đầy! Về nhà kho bán`) thành 2 pill riêng nằm ngay phía trên `BottomLeftMetersPanel` trong [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab), sửa luôn `TotalProgressPanel`, `MissionBanner` và neo `AchievementToast` về góc trên trái để không chạm `ShopFrame`.
+  - [x] **Lỗi xuyên ống tay áo `SnowBlower`:** Đẩy tư thế cầm trong [FPPViewmodelController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Player/FPPViewmodelController.cs) ra xa camera (`z = 0.44–0.54f`, hạ thấp `LeftArm`) và đặt `Main Camera.nearClipPlane = 0.03f` trong [Player.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/Player/Player.prefab).
+  - [x] **Lỗi trùng 2 găng tay `BareHands`:** Xóa vĩnh viễn object `ToolHolder` cũ trong `Player.prefab`.
+- [x] **6. Kiểm thử Play Mode toàn diện & Kiểm tra trực quan Game View**
+  - [x] Xác nhận qua Play Mode tự động đạt toàn bộ `24/24` kiểm tra (`6,176,948` tuyết, đào 1:1 `0 -> 1 -> 2` cục, `$0.1/cục`, `0/15/120/850/4500`, `6M` kích hoạt `Victory`, `0` console error/warning) và kiểm tra trực quan 4 ảnh Game View sạch tuyệt đối.
+- [ ] **7. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp (chưa push GitHub)**

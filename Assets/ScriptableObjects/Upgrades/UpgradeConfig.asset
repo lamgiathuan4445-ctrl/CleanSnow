@@ -12,45 +12,64 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2f7dfc6ed5da78b4686701d8795078ba, type: 3}
   m_Name: UpgradeConfig
   m_EditorClassIdentifier: 
-  baseBagCapacity: 28
-  baseMoveSpeed: 7
+  baseBagCapacity: 20
+  baseMoveSpeed: 7.2
   digPowerSpec:
     type: 0
     displayNameVi: "L\u1EF1c & T\u1ED1c \u0111\u1ED9 \u0111\xE0o"
     unitSuffix: '%'
     maxLevel: 8
-    baseCost: 25
-    costIncreasePerLevel: 30
-    bonusPerLevel: 15
+    baseCost: 3
+    costIncreasePerLevel: 25
+    bonusPerLevel: 25
+    levelCosts: 03000000090000001900000044000000b4000000cc010000b0040000b80b0000
+    levelValues: []
   radiusSpec:
     type: 1
     displayNameVi: "Ph\u1EA1m vi ph\u1EE5 tr\u1EE3"
     unitSuffix: '%'
     maxLevel: 8
-    baseCost: 30
-    costIncreasePerLevel: 35
-    bonusPerLevel: 10
+    baseCost: 4
+    costIncreasePerLevel: 30
+    bonusPerLevel: 12
+    levelCosts: 040000000c0000002000000055000000dc00000030020000aa050000100e0000
+    levelValues: []
   capacitySpec:
     type: 2
     displayNameVi: "S\u1EE9c ch\u1EE9a t\xFAi"
     unitSuffix: 
     maxLevel: 8
-    baseCost: 15
-    costIncreasePerLevel: 22
-    bonusPerLevel: 36
+    baseCost: 2
+    costIncreasePerLevel: 20
+    bonusPerLevel: 40
+    levelCosts: 0200000006000000100000002a0000006e00000018010000d002000008070000
+    levelValues:
+    - 20
+    - 45
+    - 95
+    - 190
+    - 380
+    - 780
+    - 1600
+    - 3400
+    - 7000
   speedSpec:
     type: 3
     displayNameVi: "T\u1ED1c \u0111\u1ED9 ch\u1EA1y"
     unitSuffix: m/s
     maxLevel: 8
-    baseCost: 20
-    costIncreasePerLevel: 24
-    bonusPerLevel: 1
+    baseCost: 3
+    costIncreasePerLevel: 22
+    bonusPerLevel: 1.1
+    levelCosts: 030000000a0000001c0000004b000000c3000000f401000014050000800c0000
+    levelValues: []
   thermalSuitSpec:
     type: 4
     displayNameVi: "\xC1o gi\u1EEF nhi\u1EC7t"
     unitSuffix: "% gi\u1EA3m l\u1EA1nh"
     maxLevel: 8
-    baseCost: 22
+    baseCost: 4
     costIncreasePerLevel: 24
-    bonusPerLevel: 16
+    bonusPerLevel: 18
+    levelCosts: 040000000b0000001e00000050000000d20000001c02000078050000ac0d0000
+    levelValues: []

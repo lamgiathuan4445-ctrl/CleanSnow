@@ -14,9 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: bare_hands
   displayNameVi: "Tay kh\xF4ng"
-  descriptionVi: "G\u0103ng tay \u1EA5m c\u01A1 b\u1EA3n: B\xE1n k\xEDnh 0.75m, t\u1EA7m
-    v\u1EDBi 2.8m. D\xF9ng \u0111\u1EC3 gom tuy\u1EBFt kh\u1EDFi \u0111\u1EA7u tr\u01B0\u1EDBc
-    khi mua x\u1EBBng."
+  descriptionVi: "G\u0103ng tay m\xF9a \u0111\xF4ng: M\u1ED7i nh\u1ECBp c\xE0o 1
+    c\u1EE5c tuy\u1EBFt ($0.1/c\u1EE5c). D\xF9ng \u0111\u1EC3 gom v\u1ED1n ban \u0111\u1EA7u."
   icon: {fileID: 21300000, guid: 6f78e793923384b47b45f30e8accf87c, type: 3}
   baseRadius: 0.75
   baseClearSpeed: 0.65

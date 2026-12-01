@@ -22,8 +22,8 @@ namespace CleanSnow.Player
         [SerializeField] private float currentTemperature = 100f;
         [SerializeField] private float baseColdDrainPerSecond = 2.4f;
         [SerializeField] private Vector3 warehouseCenter = new Vector3(0f, 0f, -6.0f);
-        [SerializeField] private float distanceDrainMinMeters = 14f;
-        [SerializeField] private float distanceDrainMaxMeters = 130f;
+        [SerializeField] private float distanceDrainMinMeters = 16f;
+        [SerializeField] private float distanceDrainMaxMeters = 240f;
         [SerializeField] private float maxDistanceDrainMultiplier = 1.55f;
         [SerializeField] private float truckColdDrainMultiplier = 0.65f;
 

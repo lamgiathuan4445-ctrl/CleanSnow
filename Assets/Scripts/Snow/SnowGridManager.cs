@@ -40,10 +40,10 @@ namespace CleanSnow.Snow
         }
 
         [Header("Chunked Deformable Mesh")]
-        [SerializeField] private float mapSize = 160f;
-        [SerializeField] private int chunksPerSide = 20;
-        [SerializeField] private int quadsPerChunk = 14;
-        [SerializeField] private Vector3 mapOriginOffset = new Vector3(-80f, 0f, -32f);
+        [SerializeField] private float mapSize = 320f;
+        [SerializeField] private int chunksPerSide = 32;
+        [SerializeField] private int quadsPerChunk = 12;
+        [SerializeField] private Vector3 mapOriginOffset = new Vector3(-160f, 0f, -64f);
         [SerializeField] private Material snowMaterial;
         [SerializeField] private Transform chunksRoot;
 
@@ -53,8 +53,8 @@ namespace CleanSnow.Snow
         [SerializeField] private float baseEdgeTransition = 2.2f;
         [SerializeField] private float innerHeightMin = 0.40f;
         [SerializeField] private float innerHeightMax = 0.70f;
-        [SerializeField] private float outerBaseHeightMin = 0.75f;
-        [SerializeField] private float outerBaseHeightMax = 1.25f;
+        [SerializeField] private float outerBaseHeightMin = 1.15f;
+        [SerializeField] private float outerBaseHeightMax = 2.25f;
         [SerializeField] private float primaryNoiseScale = 0.032f;
         [SerializeField] private float detailNoiseScale = 0.075f;
         [SerializeField] private Vector2 noiseOffset = new Vector2(17.3f, 41.7f);
@@ -64,7 +64,7 @@ namespace CleanSnow.Snow
         [SerializeField] private float clearedHeightThreshold = 0.02f;
         [SerializeField] private float buriedVisualY = -0.12f;
         [SerializeField] private float verticalDigScale = 0.65f;
-        [SerializeField] private float snowUnitsPerCubicMeter = 1.6f;
+        [SerializeField] private float snowUnitsPerCubicMeter = 26f;
         [SerializeField] private float autoCompleteThresholdPercent = 98.5f;
 
         [Header("Vertex Color Shading (Linear Calibrated)")]
@@ -278,8 +278,8 @@ namespace CleanSnow.Snow
             if (zoneMask <= 0.001f)
                 return 0f;
 
-            // Gentle snow near warehouse & ParkedCar (0..22m), deeper wind-sculpted drifts farther out (22..75m).
-            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(22f, 75f, distFromBase));
+            // Gentle snow near warehouse (0..20m), deeper glacial drifts across the 320m Ice Planet (20..130m).
+            float radialT = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(20f, 130f, distFromBase));
             float minH = Mathf.Lerp(innerHeightMin, outerBaseHeightMin, radialT);
             float maxH = Mathf.Lerp(innerHeightMax, outerBaseHeightMax, radialT);
 

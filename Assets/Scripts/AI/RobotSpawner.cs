@@ -18,20 +18,20 @@ namespace CleanSnow.AI
 
         [Header("Economy & Limits (Tab 3 Automation)")]
         [SerializeField] private int maxRobots = 5;
-        [SerializeField] private int[] robotCosts = { 300, 600, 1100, 1800, 2800 };
+        [SerializeField] private int[] robotCosts = { 180, 520, 1400, 3500, 8500 };
         [SerializeField] private int maxSpeedLevel = 5;
-        [SerializeField] private int[] upgradeCosts = { 250, 450, 750, 1200, 1800 };
+        [SerializeField] private int[] upgradeCosts = { 220, 650, 1800, 4500, 11000 };
 
         [Header("Robot Stats & Upgrade Scaling")]
-        [SerializeField] private float baseRobotSpeed = 5.2f;
-        [SerializeField] private float speedBonusPerLevel = 1.1f;
-        [SerializeField] private float baseRobotPower = 3.0f;
-        [SerializeField] private float powerBonusPerLevel = 1.4f;
-        [SerializeField] private float robotClearRadius = 1.65f;
-        [SerializeField] private float radiusBonusPerLevel = 0.35f;
-        [SerializeField] private float robotBagCapacity = 35f;
-        [SerializeField] private float bagBonusPerLevel = 20f;
-        [SerializeField] private float coinMultiplierPerLevel = 0.25f;
+        [SerializeField] private float baseRobotSpeed = 5.6f;
+        [SerializeField] private float speedBonusPerLevel = 1.4f;
+        [SerializeField] private float baseRobotPower = 6.0f;
+        [SerializeField] private float powerBonusPerLevel = 4.0f;
+        [SerializeField] private float robotClearRadius = 1.85f;
+        [SerializeField] private float radiusBonusPerLevel = 0.45f;
+        [SerializeField] private float robotBagCapacity = 60f;
+        [SerializeField] private float bagBonusPerLevel = 80f;
+        [SerializeField] private float coinMultiplierPerLevel = 0.35f;
 
         private readonly List<SnowRobotAI> spawnedRobots = new List<SnowRobotAI>();
         private static readonly float[] SpawnOffsetsX = { -2.8f, -1.4f, 0f, 1.4f, 2.8f };

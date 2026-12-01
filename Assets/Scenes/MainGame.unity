@@ -18,8 +18,8 @@ RenderSettings:
   m_FogColor: {r: 0.68, g: 0.8, b: 0.92, a: 1}
   m_FogMode: 1
   m_FogDensity: 0.0038
-  m_LinearFogStart: 85
-  m_LinearFogEnd: 240
+  m_LinearFogStart: 120
+  m_LinearFogEnd: 380
   m_AmbientSkyColor: {r: 0.56, g: 0.74, b: 0.95, a: 1}
   m_AmbientEquatorColor: {r: 0.42, g: 0.54, b: 0.68, a: 1}
   m_AmbientGroundColor: {r: 0.22, g: 0.28, b: 0.36, a: 1}
@@ -130,6 +130,10 @@ PrefabInstance:
     - target: {fileID: 2580222018459076952, guid: a612afbcce2514a4687c00d78fddbe3e, type: 3}
       propertyPath: m_Name
       value: MeltingStation
+      objectReference: {fileID: 0}
+    - target: {fileID: 3452182752422253542, guid: a612afbcce2514a4687c00d78fddbe3e, type: 3}
+      propertyPath: coinsPerSnowUnit
+      value: 0.1
       objectReference: {fileID: 0}
     - target: {fileID: 3452182752422253542, guid: a612afbcce2514a4687c00d78fddbe3e, type: 3}
       propertyPath: floatingCoinPrefab
@@ -699,10 +703,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3002c7c5974066445bc16cff852b7cb3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  mapSize: 160
-  chunksPerSide: 20
-  quadsPerChunk: 14
-  mapOriginOffset: {x: -80, y: 0, z: -32}
+  mapSize: 320
+  chunksPerSide: 32
+  quadsPerChunk: 12
+  mapOriginOffset: {x: -160, y: 0, z: -64}
   snowMaterial: {fileID: 2100000, guid: 6d71ae6414dbc214ebc9e1286ce93e53, type: 2}
   chunksRoot: {fileID: 1351810328}
   baseCenter: {x: 0, y: 0, z: -6}
@@ -710,44 +714,72 @@ MonoBehaviour:
   baseEdgeTransition: 2
   innerHeightMin: 0.4
   innerHeightMax: 0.7
-  outerBaseHeightMin: 0.75
-  outerBaseHeightMax: 1.25
+  outerBaseHeightMin: 1.15
+  outerBaseHeightMax: 2.25
   primaryNoiseScale: 0.032
   detailNoiseScale: 0.075
   noiseOffset: {x: 17.3, y: 41.7}
   mountainPeaks:
-  - label: Peak_TitanNorth
-    centerXZ: {x: 4, y: 102}
-    peakHeight: 7.4
-    radius: 26
-  - label: Peak_GlacierNE
-    centerXZ: {x: 48, y: 88}
-    peakHeight: 6.8
-    radius: 24
-  - label: Peak_GlacierNW
-    centerXZ: {x: -48, y: 82}
-    peakHeight: 6.4
-    radius: 23
-  - label: Peak_EastRidge
-    centerXZ: {x: 52, y: 34}
-    peakHeight: 5.4
+  - label: West Ridge
+    centerXZ: {x: -58, y: 18}
+    peakHeight: 5.8
     radius: 20
-  - label: Peak_WestRidge
-    centerXZ: {x: -50, y: 30}
-    peakHeight: 5.1
-    radius: 19
-  - label: Peak_MidDrift
-    centerXZ: {x: -22, y: 52}
-    peakHeight: 4.3
-    radius: 16
-  - label: Peak_SouthDrift
-    centerXZ: {x: 36, y: -10}
-    peakHeight: 4.2
-    radius: 15
+  - label: East Drift
+    centerXZ: {x: 62, y: 26}
+    peakHeight: 6.2
+    radius: 21
+  - label: North Twin Crest
+    centerXZ: {x: -36, y: 74}
+    peakHeight: 7.4
+    radius: 22
+  - label: Aurora Spire
+    centerXZ: {x: 48, y: 84}
+    peakHeight: 8
+    radius: 23
+  - label: South Glacier
+    centerXZ: {x: 8, y: -40}
+    peakHeight: 4.8
+    radius: 18
+  - label: Far Southwest
+    centerXZ: {x: -115, y: -24}
+    peakHeight: 6.5
+    radius: 22
+  - label: Far Southeast
+    centerXZ: {x: 116, y: -18}
+    peakHeight: 6.8
+    radius: 22
+  - label: Western Citadel
+    centerXZ: {x: -118, y: 64}
+    peakHeight: 9.2
+    radius: 25
+  - label: Eastern Monolith
+    centerXZ: {x: 122, y: 72}
+    peakHeight: 9.5
+    radius: 25
+  - label: Central Summit
+    centerXZ: {x: -6, y: 148}
+    peakHeight: 11.2
+    radius: 28
+  - label: NW Ice Dome
+    centerXZ: {x: -104, y: 168}
+    peakHeight: 10
+    radius: 26
+  - label: NE Ice Dome
+    centerXZ: {x: 106, y: 174}
+    peakHeight: 10.4
+    radius: 26
+  - label: Polar Crown West
+    centerXZ: {x: -54, y: 222}
+    peakHeight: 11.5
+    radius: 27
+  - label: Polar Crown East
+    centerXZ: {x: 56, y: 226}
+    peakHeight: 11
+    radius: 27
   clearedHeightThreshold: 0.02
   buriedVisualY: -0.12
   verticalDigScale: 0.65
-  snowUnitsPerCubicMeter: 1.6
+  snowUnitsPerCubicMeter: 26
   autoCompleteThresholdPercent: 98.5
   snowCrestColor: {r: 1, g: 1, b: 1, a: 1}
   snowIceTintColor: {r: 0.76, g: 0.89, b: 1, a: 1}
@@ -756,10 +788,7 @@ MonoBehaviour:
     center: {x: 0, y: 0, z: -5.05}
     size: {x: 11.8, y: 6, z: 15.5}
     edgeFeather: 1.8
-  safeZones:
-  - label: SnowPlowTruck
-    center: {x: -8.5, y: 0, z: 5.5}
-    radius: 2.6
+  safeZones: []
 --- !u!4 &369641013
 Transform:
   m_ObjectHideFlags: 0
@@ -1188,6 +1217,50 @@ MonoBehaviour:
   m_LightCookieSize: {x: 1, y: 1}
   m_LightCookieOffset: {x: 0, y: 0}
   m_SoftShadowQuality: 0
+--- !u!1 &639974829
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 639974831}
+  - component: {fileID: 639974830}
+  m_Layer: 0
+  m_Name: AchievementManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &639974830
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 639974829}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ce22cdeffc551d419410090921294f4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!4 &639974831
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 639974829}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &744225551
 GameObject:
   m_ObjectHideFlags: 0
@@ -1402,7 +1475,7 @@ PrefabInstance:
       objectReference: {fileID: 765037682}
     - target: {fileID: 623215149356106985, guid: b833b825ac8009349b1cfb1229ad0bd4, type: 3}
       propertyPath: distanceDrainMaxMeters
-      value: 130
+      value: 240
       objectReference: {fileID: 0}
     - target: {fileID: 3860118927454443630, guid: b833b825ac8009349b1cfb1229ad0bd4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1475,17 +1548,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c49dfcb09b1ddca40b97001419ae657f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!114 &819301945 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 6477467590415323864, guid: b833b825ac8009349b1cfb1229ad0bd4, type: 3}
-  m_PrefabInstance: {fileID: 819301942}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: df2f7b6798951784a8147dde3131c084, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
 --- !u!114 &819301946 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 4689584331184000062, guid: b833b825ac8009349b1cfb1229ad0bd4, type: 3}
@@ -1497,11 +1559,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da079cd3079f2b645849632a48fece1f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!4 &819301947 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 3197591759203262282, guid: b833b825ac8009349b1cfb1229ad0bd4, type: 3}
-  m_PrefabInstance: {fileID: 819301942}
-  m_PrefabAsset: {fileID: 0}
 --- !u!4 &819301948 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 1567918260216045558, guid: b833b825ac8009349b1cfb1229ad0bd4, type: 3}
@@ -6698,8 +6755,8 @@ Transform:
   m_GameObject: {fileID: 1088259999}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 80.5, y: 9, z: 48}
-  m_LocalScale: {x: 1, y: 18, z: 162}
+  m_LocalPosition: {x: 160.5, y: 5, z: 96}
+  m_LocalScale: {x: 1, y: 12, z: 324}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1955181687}
@@ -6806,8 +6863,8 @@ Transform:
   m_GameObject: {fileID: 1121160835}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 9, z: -32.5}
-  m_LocalScale: {x: 162, y: 18, z: 1}
+  m_LocalPosition: {x: 0, y: 5, z: -64.5}
+  m_LocalScale: {x: 324, y: 12, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1955181687}
@@ -7006,9 +7063,9 @@ MonoBehaviour:
   spawnPoint: {fileID: 1566433076}
   meltingStationTarget: {fileID: 15670121}
   maxRobots: 5
-  robotCosts: 2c010000580200004c04000008070000f00a0000
+  robotCosts: b40000000802000078050000ac0d000034210000
   maxSpeedLevel: 5
-  upgradeCosts: fa000000c2010000ee020000b004000008070000
+  upgradeCosts: dc0000008a0200000807000094110000f82a0000
   baseRobotSpeed: 5.2
   speedBonusPerLevel: 1.1
   baseRobotPower: 3
@@ -7269,6 +7326,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: HiddenCarKey
       objectReference: {fileID: 0}
+    - target: {fileID: 8379074443219305980, guid: 151bdadfd6d55bc4981f3eaf6b1fea0e, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -7330,6 +7391,10 @@ PrefabInstance:
     - target: {fileID: 5143559256762141577, guid: 273298bcecf16fc48b46c036d0596f3e, type: 3}
       propertyPath: m_Name
       value: ParkedCar
+      objectReference: {fileID: 0}
+    - target: {fileID: 5143559256762141577, guid: 273298bcecf16fc48b46c036d0596f3e, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 9081078404209703979, guid: 273298bcecf16fc48b46c036d0596f3e, type: 3}
       propertyPath: m_LocalPosition.x
@@ -8199,6 +8264,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 488516835258402278, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 488516835258402278, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 488516835258402278, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 488516835258402278, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 2801188036205703777, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -8291,9 +8372,77 @@ PrefabInstance:
       propertyPath: playerSnowContainer
       value: 
       objectReference: {fileID: 819301943}
+    - target: {fileID: 4961091535833643359, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4961091535833643359, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4961091535833643359, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4961091535833643359, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4965954143289061994, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
       propertyPath: m_Name
       value: MainHUDCanvas
+      objectReference: {fileID: 0}
+    - target: {fileID: 5391419428133600674, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5391419428133600674, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5391419428133600674, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5391419428133600674, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7241889863452135623, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7241889863452135623, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7241889863452135623, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7241889863452135623, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7458019521517373253, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AdditionalShaderChannelsFlag
+      value: 25
+      objectReference: {fileID: 0}
+    - target: {fileID: 8078348826630855295, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8078348826630855295, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8078348826630855295, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8078348826630855295, guid: 7228308a9ab73014bb190f60b1d0baf1, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -8571,8 +8720,8 @@ Transform:
   m_GameObject: {fileID: 1650510043}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.25, z: 48}
-  m_LocalScale: {x: 160, y: 0.5, z: 160}
+  m_LocalPosition: {x: 0, y: 0, z: 96}
+  m_LocalScale: {x: 34, y: 1, z: 34}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1955181687}
@@ -8767,7 +8916,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   shakeCameraTransform: {fileID: 819301948}
-  toolHolderTransform: {fileID: 819301947}
+  toolHolderTransform: {fileID: 0}
   scoopBreakShakeAmp: 0.022
   toolUnlockShakeAmp: 0.032
   keyRevealShakeAmp: 0.038
@@ -9059,7 +9208,7 @@ MonoBehaviour:
   playerController: {fileID: 819301946}
   playerClearer: {fileID: 819301944}
   playerSnowContainer: {fileID: 819301943}
-  playerToolVisual: {fileID: 819301945}
+  playerToolVisual: {fileID: 0}
   fppViewmodel: {fileID: 206718876}
   playerTemperature: {fileID: 468894579}
   robotSpawner: {fileID: 1262742743}
@@ -9112,8 +9261,8 @@ Transform:
   m_GameObject: {fileID: 1855204315}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 9, z: 128.5}
-  m_LocalScale: {x: 162, y: 18, z: 1}
+  m_LocalPosition: {x: 0, y: 5, z: 256.5}
+  m_LocalScale: {x: 324, y: 12, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1955181687}
@@ -9449,6 +9598,18 @@ PrefabInstance:
     m_TransformParent: {fileID: 973666446}
     m_Modifications:
     - target: {fileID: -8679921383154817045, guid: a873358ebd43f634ea425e1311840b7a, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 2.25
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: a873358ebd43f634ea425e1311840b7a, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 2.25
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: a873358ebd43f634ea425e1311840b7a, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 2.25
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: a873358ebd43f634ea425e1311840b7a, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
@@ -9458,7 +9619,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a873358ebd43f634ea425e1311840b7a, type: 3}
       propertyPath: m_LocalPosition.z
-      value: 48
+      value: 96
       objectReference: {fileID: 0}
     - target: {fileID: -8679921383154817045, guid: a873358ebd43f634ea425e1311840b7a, type: 3}
       propertyPath: m_LocalRotation.w
@@ -9542,8 +9703,8 @@ Transform:
   m_GameObject: {fileID: 2043586260}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -80.5, y: 9, z: 48}
-  m_LocalScale: {x: 1, y: 18, z: 162}
+  m_LocalPosition: {x: -160.5, y: 5, z: 96}
+  m_LocalScale: {x: 1, y: 12, z: 324}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1955181687}
@@ -9676,3 +9837,4 @@ SceneRoots:
   - {fileID: 339047195}
   - {fileID: 848323634}
   - {fileID: 142874156}
+  - {fileID: 639974831}

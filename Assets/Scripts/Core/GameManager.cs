@@ -73,20 +73,21 @@ namespace CleanSnow.Core
                 victoryPanelUI.Hide();
 
             if (parkedCar != null)
-                parkedCar.SetKeyReadyBeacon(false);
+                parkedCar.gameObject.SetActive(false);
 
             if (hiddenCarKey != null)
-            {
-                Vector3 rewardPos = parkedCar != null
-                    ? parkedCar.transform.position + new Vector3(0f, 0f, -3.0f)
-                    : new Vector3(0f, 0f, 5.2f);
-                hiddenCarKey.PrepareFor100PercentReward(rewardPos);
-            }
+                hiddenCarKey.gameObject.SetActive(false);
 
             if (SnowGridManager.Instance != null)
             {
                 SnowGridManager.Instance.OnMapCleared100Percent -= HandleMapCleared100Percent;
                 SnowGridManager.Instance.OnMapCleared100Percent += HandleMapCleared100Percent;
+            }
+
+            if (AchievementManager.Instance != null)
+            {
+                AchievementManager.Instance.OnAchievementUnlocked -= HandleAchievementUnlocked;
+                AchievementManager.Instance.OnAchievementUnlocked += HandleAchievementUnlocked;
             }
 
             SetCursorLocked(true);
@@ -97,25 +98,35 @@ namespace CleanSnow.Core
         {
             if (SnowGridManager.Instance != null)
                 SnowGridManager.Instance.OnMapCleared100Percent -= HandleMapCleared100Percent;
+            if (AchievementManager.Instance != null)
+                AchievementManager.Instance.OnAchievementUnlocked -= HandleAchievementUnlocked;
+        }
+
+        private void HandleAchievementUnlocked(AchievementManager.MilestoneSpec milestone)
+        {
+            if (milestone.targetSnowballs >= 6_000_000 && CurrentState == GameState.Playing)
+            {
+                HasCarKey = true;
+                CompleteIcePlanetVictory();
+            }
         }
 
         private void HandleMapCleared100Percent()
         {
-            if (CurrentState != GameState.Playing || HasCarKey)
+            if (CurrentState != GameState.Playing)
                 return;
 
             HasCarKey = true;
-            CurrentMission = MissionState.ReturnToCar;
+            CompleteIcePlanetVictory();
+        }
 
-            if (parkedCar != null)
-                parkedCar.SetKeyReadyBeacon(true);
-
-            if (hiddenCarKey != null)
-                hiddenCarKey.SpawnRewardKey();
+        private void CompleteIcePlanetVictory()
+        {
+            if (CurrentState != GameState.Playing)
+                return;
 
             AudioManager.Instance?.PlayKeyReveal();
-            FeedbackManager.Instance?.PlayKeyRevealFeedback();
-            OnMissionChanged?.Invoke(CurrentMission);
+            TryCompleteGame();
         }
 
         private void Update()

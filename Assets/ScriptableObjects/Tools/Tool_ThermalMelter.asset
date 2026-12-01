@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   toolId: thermal_melter
   displayNameVi: "S\xFAng kh\xF2 nhi\u1EC7t"
-  descriptionVi: "S\xFAng kh\xF2 plasma t\u1EA7m xa 6.0m, tan b\u0103ng tuy\u1EBFt
-    si\xEAu t\u1ED1c ph\u1EA1m vi 4.80m h\xECnh n\xF3n!"
+  descriptionVi: "S\xFAng kh\xF2 nhi\u1EC7t B\u1EAFc C\u1EF1c: V\u0169 kh\xED t\u1ED1i
+    th\u01B0\u1EE3ng qu\xE9t s\u1EA1ch s\xF4ng b\u0103ng kh\u1ED5ng l\u1ED3!"
   icon: {fileID: 21300000, guid: f35c944de390c9d449d86d5565cc28a1, type: 3}
   baseRadius: 4.8
   baseClearSpeed: 13
@@ -23,5 +23,5 @@ MonoBehaviour:
   falloffExponent: 1.1
   flyEffectInterval: 0.05
   burstParticleCount: 10
-  unlockCost: 1500
+  unlockCost: 4500
   clearingShape: Cone

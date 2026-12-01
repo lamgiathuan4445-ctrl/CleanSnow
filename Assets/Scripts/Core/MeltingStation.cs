@@ -14,7 +14,7 @@ namespace CleanSnow.Core
     {
         [SerializeField] private Transform depositPoint;
         [SerializeField] private float drainRate = 30f;
-        [SerializeField] private float coinsPerSnowUnit = 2f;
+        [SerializeField] private float coinsPerSnowUnit = 0.1f;
         [SerializeField] private float flyEffectInterval = 0.06f;
 
         [Header("Stage 2 Floating Coins")]
@@ -23,7 +23,7 @@ namespace CleanSnow.Core
 
         private readonly HashSet<SnowContainer> activeContainers = new HashSet<SnowContainer>();
         private readonly Queue<FloatingCoinText> popupPool = new Queue<FloatingCoinText>();
-        private float coinBuffer;
+        private double moneyBuffer;
         private int popupCoinAccumulator;
         private float flyTimer;
         private float popupTimer;
@@ -67,17 +67,18 @@ namespace CleanSnow.Core
                 if (withdrawn <= 0f)
                     continue;
 
-                coinBuffer += weightedValue * coinsPerSnowUnit;
+                moneyBuffer += (double)weightedValue * coinsPerSnowUnit;
 
-                if (container.IsEmpty && coinBuffer >= 0.25f && coinBuffer < 1f)
-                    coinBuffer = 1f;
+                if (container.IsEmpty && moneyBuffer >= 0.05 && moneyBuffer < 0.10)
+                    moneyBuffer = 0.10;
 
-                int wholeCoins = Mathf.FloorToInt(coinBuffer);
-                if (wholeCoins > 0)
+                int tenths = Mathf.FloorToInt((float)(moneyBuffer * 10.0 + 0.0001));
+                if (tenths > 0)
                 {
-                    coinBuffer -= wholeCoins;
-                    popupCoinAccumulator += wholeCoins;
-                    UpgradeManager.Instance?.AddCoins(wholeCoins);
+                    double payout = tenths * 0.10;
+                    moneyBuffer = System.Math.Max(0.0, moneyBuffer - payout);
+                    popupCoinAccumulator += Mathf.Max(1, Mathf.RoundToInt((float)payout));
+                    UpgradeManager.Instance?.AddMoney(payout);
                     AudioManager.Instance?.PlayCoinDeposit();
                 }
 

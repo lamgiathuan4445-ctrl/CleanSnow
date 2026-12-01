@@ -39,6 +39,9 @@ namespace CleanSnow.Snow
         [SerializeField] private bool clearingEnabled = true;
 
         private float flyEffectTimer;
+        private float pendingSnowUnits;
+        private float pendingWeightedUnits;
+        private float bareHandsScoopTimer;
 
         public Vector3 ClearingOrigin { get; private set; }
         public Vector3 ClearingForward
@@ -199,6 +202,42 @@ namespace CleanSnow.Snow
             if (!CanClearSnow || !IsAimingAtSnow)
             {
                 IsActivelyClearing = false;
+                if (!IsAimingAtSnow)
+                    bareHandsScoopTimer = 0f;
+                return;
+            }
+
+            if (emitPlayerFeedback && activeToolId == "bare_hands")
+            {
+                IsActivelyClearing = true;
+                bareHandsScoopTimer -= Time.deltaTime;
+                if (bareHandsScoopTimer > 0f)
+                    return;
+
+                bareHandsScoopTimer = 0.42f;
+                float strokeCleared = grid.ClearSnowInRadius(
+                    this,
+                    1.0f,
+                    0.42f,
+                    out Vector3 strokeHitPos,
+                    out int strokeTier,
+                    out float strokeWeighted);
+
+                if (strokeCleared > 0f && Mathf.FloorToInt(snowContainer.RemainingSpace + 0.001f) >= 1)
+                {
+                    float avgMult = strokeWeighted / Mathf.Max(0.0001f, strokeCleared);
+                    OnSnowCollected(1f, avgMult);
+                    AchievementManager.Instance?.RecordSnowballsDug(1);
+
+                    if (AudioManager.Instance != null)
+                        AudioManager.Instance.PlaySnowScoop(strokeTier >= 2, false);
+
+                    if (SnowFlyEffectPool.Instance != null)
+                    {
+                        SnowFlyEffectPool.Instance.SpawnFlyChunk(strokeHitPos + Vector3.up * 0.14f, CollectTarget);
+                        SnowFlyEffectPool.Instance.PlaySnowBurst(strokeHitPos, burstParticleCount);
+                    }
+                }
                 return;
             }
 
@@ -209,32 +248,46 @@ namespace CleanSnow.Snow
                 out Vector3 hitSnowPos,
                 out int brokenLayerTier,
                 out float weightedCollected);
+
             if (cleared > 0f)
             {
-                float avgMult = weightedCollected / Mathf.Max(0.0001f, cleared);
-                OnSnowCollected(cleared, avgMult);
+                pendingSnowUnits += cleared;
+                pendingWeightedUnits += weightedCollected;
                 IsActivelyClearing = true;
 
-                if (emitPlayerFeedback && AudioManager.Instance != null)
-                    AudioManager.Instance.PlaySnowScoop(brokenLayerTier >= 2, useConeClearing);
+                int maxWholeRoom = Mathf.FloorToInt(snowContainer.RemainingSpace + 0.001f);
+                int wholeBalls = Mathf.Min(Mathf.FloorToInt(pendingSnowUnits + 0.0001f), maxWholeRoom);
 
-                if (brokenLayerTier >= 2)
+                if (wholeBalls >= 1)
                 {
-                    if (SnowFlyEffectPool.Instance != null)
-                        SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, 10);
+                    float avgMult = pendingWeightedUnits / Mathf.Max(0.0001f, pendingSnowUnits);
+                    pendingSnowUnits = Mathf.Max(0f, pendingSnowUnits - wholeBalls);
+                    pendingWeightedUnits = Mathf.Max(0f, pendingWeightedUnits - wholeBalls * avgMult);
 
-                    if (emitPlayerFeedback && FeedbackManager.Instance != null)
-                        FeedbackManager.Instance.PlaySnowBreakFeedback(brokenLayerTier);
-                }
+                    OnSnowCollected(wholeBalls, avgMult);
+                    AchievementManager.Instance?.RecordSnowballsDug(wholeBalls);
 
-                flyEffectTimer -= Time.deltaTime;
-                if (flyEffectTimer <= 0f)
-                {
-                    flyEffectTimer = flyEffectInterval;
-                    if (SnowFlyEffectPool.Instance != null)
+                    if (emitPlayerFeedback && AudioManager.Instance != null)
+                        AudioManager.Instance.PlaySnowScoop(brokenLayerTier >= 2, useConeClearing);
+
+                    if (brokenLayerTier >= 2)
                     {
-                        SnowFlyEffectPool.Instance.SpawnFlyChunk(hitSnowPos + Vector3.up * 0.14f, CollectTarget);
-                        SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, burstParticleCount);
+                        if (SnowFlyEffectPool.Instance != null)
+                            SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, 10);
+
+                        if (emitPlayerFeedback && FeedbackManager.Instance != null)
+                            FeedbackManager.Instance.PlaySnowBreakFeedback(brokenLayerTier);
+                    }
+
+                    flyEffectTimer -= Time.deltaTime;
+                    if (flyEffectTimer <= 0f)
+                    {
+                        flyEffectTimer = flyEffectInterval;
+                        if (SnowFlyEffectPool.Instance != null)
+                        {
+                            SnowFlyEffectPool.Instance.SpawnFlyChunk(hitSnowPos + Vector3.up * 0.14f, CollectTarget);
+                            SnowFlyEffectPool.Instance.PlaySnowBurst(hitSnowPos, burstParticleCount);
+                        }
                     }
                 }
             }

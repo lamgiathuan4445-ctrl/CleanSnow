@@ -179,9 +179,9 @@ namespace CleanSnow.Player
 
         private void AnimateBareHands(float dt, bool clearing)
         {
-            Vector3 lBasePos = new Vector3(-0.21f, -0.23f, 0.40f);
+            Vector3 lBasePos = new Vector3(-0.21f, -0.24f, 0.48f);
             Vector3 lBaseRot = new Vector3(-12f, 14f, -8f);
-            Vector3 rBasePos = new Vector3(0.21f, -0.23f, 0.40f);
+            Vector3 rBasePos = new Vector3(0.21f, -0.24f, 0.48f);
             Vector3 rBaseRot = new Vector3(-12f, -14f, 8f);
 
             if (clearing)
@@ -225,7 +225,7 @@ namespace CleanSnow.Player
 
         private void AnimateShovel(float dt, bool clearing)
         {
-            Vector3 restPos = new Vector3(0.24f, -0.22f, 0.35f);
+            Vector3 restPos = new Vector3(0.25f, -0.25f, 0.44f);
             Vector3 restRot = new Vector3(16f, -18f, -6f);
 
             Vector3 animPos = Vector3.zero;
@@ -291,7 +291,7 @@ namespace CleanSnow.Player
 
         private void AnimatePusher(float dt, bool clearing)
         {
-            Vector3 restPos = new Vector3(0.22f, -0.24f, 0.32f);
+            Vector3 restPos = new Vector3(0.24f, -0.26f, 0.44f);
             Vector3 restRot = new Vector3(14f, -14f, -4f);
 
             Vector3 animPos = Vector3.zero;
@@ -324,8 +324,8 @@ namespace CleanSnow.Player
 
         private void AnimateBlowerOrMelter(float dt, bool clearing, bool isMelter)
         {
-            Vector3 restPos = isMelter ? new Vector3(0.24f, -0.25f, 0.35f) : new Vector3(0.24f, -0.26f, 0.36f);
-            Vector3 restRot = isMelter ? new Vector3(4f, -10f, 0f) : new Vector3(5f, -10f, 0f);
+            Vector3 restPos = isMelter ? new Vector3(0.27f, -0.30f, 0.52f) : new Vector3(0.27f, -0.31f, 0.54f);
+            Vector3 restRot = isMelter ? new Vector3(4f, -12f, 0f) : new Vector3(5f, -12f, 0f);
 
             float targetRecoilZ = clearing ? -0.042f : 0f;
             float targetRecoilPitch = clearing ? -3.2f : 0f;
@@ -345,11 +345,15 @@ namespace CleanSnow.Player
 
                 Vector3 rearGrip = tt.localPosition;
                 Vector3 frontGrip = isMelter
-                    ? rearGrip + tt.localRotation * new Vector3(-0.01f, -0.03f, 0.27f)
-                    : rearGrip + tt.localRotation * new Vector3(-0.02f, 0.16f, 0.08f);
+                    ? rearGrip + tt.localRotation * new Vector3(-0.08f, -0.02f, 0.24f)
+                    : rearGrip + tt.localRotation * new Vector3(-0.14f, 0.06f, 0.08f);
+
+                Vector3 frontRot = isMelter
+                    ? new Vector3(8f + recoilPitch, 28f, -16f)
+                    : new Vector3(8f + recoilPitch, 34f, -18f);
 
                 LerpArm(rightArm, rearGrip, restRot + new Vector3(recoilPitch, 0f, 0f), dt * 20f);
-                LerpArm(leftArm, frontGrip, new Vector3(6f + recoilPitch, 26f, -14f), dt * 20f);
+                LerpArm(leftArm, frontGrip, frontRot, dt * 20f);
             }
         }
 

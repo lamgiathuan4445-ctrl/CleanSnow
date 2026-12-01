@@ -28,7 +28,7 @@ namespace CleanSnow.AI
         [SerializeField] private float searchInterval = 0.55f;
         [SerializeField] private float depositDistance = 1.6f;
         [SerializeField] private float depositDrainRate = 32f;
-        [SerializeField] private float coinsPerSnowUnit = 2.0f;
+        [SerializeField] private float coinsPerSnowUnit = 0.1f;
         [SerializeField] private float warehouseAvoidPadding = 0.9f;
         [SerializeField] private Vector3 depositDropPoint = new Vector3(0f, 0f, 3.6f);
 
@@ -229,14 +229,15 @@ namespace CleanSnow.AI
             if (withdrawn > 0f)
             {
                 coinBuffer += weightedValue * coinsPerSnowUnit * coinMultiplier;
-                if (snowContainer.IsEmpty && coinBuffer >= 0.25f && coinBuffer < 1f)
-                    coinBuffer = 1f;
+                if (snowContainer.IsEmpty && coinBuffer >= 0.05f && coinBuffer < 0.10f)
+                    coinBuffer = 0.10f;
 
-                int wholeCoins = Mathf.FloorToInt(coinBuffer);
-                if (wholeCoins > 0)
+                int tenths = Mathf.FloorToInt(coinBuffer * 10f + 0.0001f);
+                if (tenths > 0)
                 {
-                    coinBuffer -= wholeCoins;
-                    UpgradeManager.Instance?.AddCoins(wholeCoins);
+                    double payout = tenths * 0.10;
+                    coinBuffer = Mathf.Max(0f, coinBuffer - (float)payout);
+                    UpgradeManager.Instance?.AddMoney(payout);
                     AudioManager.Instance?.PlayCoinDeposit();
                 }
 

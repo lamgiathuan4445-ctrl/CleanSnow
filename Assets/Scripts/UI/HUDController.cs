@@ -82,6 +82,12 @@ namespace CleanSnow.UI
         [SerializeField] private GameObject eventBannerObject;
         [SerializeField] private TMP_Text eventBannerText;
 
+        [Header("Achievements HUD Tracker & Toast")]
+        [SerializeField] private TMP_Text achievementTrackerText;
+        [SerializeField] private GameObject achievementToastRoot;
+        [SerializeField] private TMP_Text achievementToastTitle;
+        [SerializeField] private TMP_Text achievementToastDesc;
+
         [Header("Bottom-Right Tool Hotbar")]
         [SerializeField] private GameObject hotbarRoot;
         [SerializeField] private HotbarSlotWidgets[] hotbarSlots;
@@ -96,9 +102,10 @@ namespace CleanSnow.UI
         private float targetTemperatureRatio = 1f;
         private float latestTemperature = 100f;
         private bool latestIsWarm = true;
-        private int lastCoins = -1;
-        private float displayedCoins;
-        private int lastDisplayedCoinInt = -1;
+        private double lastMoney = -1.0;
+        private double displayedMoney;
+        private string lastFormattedMoney = string.Empty;
+        private float achievementToastTimer;
         private float toastHideTimer;
         private float eventBannerTimer;
         private Coroutine freezeFlashCoroutine;
@@ -120,8 +127,16 @@ namespace CleanSnow.UI
 
             if (UpgradeManager.Instance != null)
             {
-                UpgradeManager.Instance.OnCoinsChanged += UpdateCoins;
+                UpgradeManager.Instance.OnMoneyChanged += UpdateMoney;
                 UpgradeManager.Instance.OnUpgradesChanged += UpdateToolDisplay;
+            }
+
+            if (AchievementManager.Instance != null)
+            {
+                AchievementManager.Instance.OnTotalSnowballsChanged -= UpdateAchievementTracker;
+                AchievementManager.Instance.OnTotalSnowballsChanged += UpdateAchievementTracker;
+                AchievementManager.Instance.OnAchievementUnlocked -= HandleAchievementUnlocked;
+                AchievementManager.Instance.OnAchievementUnlocked += HandleAchievementUnlocked;
             }
 
             if (trackedSnowContainer == null)
@@ -160,12 +175,21 @@ namespace CleanSnow.UI
 
             if (UpgradeManager.Instance != null)
             {
-                UpgradeManager.Instance.OnCoinsChanged -= UpdateCoins;
-                UpgradeManager.Instance.OnCoinsChanged += UpdateCoins;
+                UpgradeManager.Instance.OnMoneyChanged -= UpdateMoney;
+                UpgradeManager.Instance.OnMoneyChanged += UpdateMoney;
                 UpgradeManager.Instance.OnUpgradesChanged -= UpdateToolDisplay;
                 UpgradeManager.Instance.OnUpgradesChanged += UpdateToolDisplay;
-                UpdateCoins(UpgradeManager.Instance.Coins);
+                UpdateMoney(UpgradeManager.Instance.Money);
                 UpdateToolDisplay();
+            }
+
+            if (AchievementManager.Instance != null)
+            {
+                AchievementManager.Instance.OnTotalSnowballsChanged -= UpdateAchievementTracker;
+                AchievementManager.Instance.OnTotalSnowballsChanged += UpdateAchievementTracker;
+                AchievementManager.Instance.OnAchievementUnlocked -= HandleAchievementUnlocked;
+                AchievementManager.Instance.OnAchievementUnlocked += HandleAchievementUnlocked;
+                UpdateAchievementTracker(AchievementManager.Instance.TotalSnowballsDug);
             }
 
             if (trackedSnowContainer == null)
@@ -212,8 +236,14 @@ namespace CleanSnow.UI
 
             if (UpgradeManager.Instance != null)
             {
-                UpgradeManager.Instance.OnCoinsChanged -= UpdateCoins;
+                UpgradeManager.Instance.OnMoneyChanged -= UpdateMoney;
                 UpgradeManager.Instance.OnUpgradesChanged -= UpdateToolDisplay;
+            }
+
+            if (AchievementManager.Instance != null)
+            {
+                AchievementManager.Instance.OnTotalSnowballsChanged -= UpdateAchievementTracker;
+                AchievementManager.Instance.OnAchievementUnlocked -= HandleAchievementUnlocked;
             }
 
             if (trackedSnowContainer != null)
@@ -287,15 +317,28 @@ namespace CleanSnow.UI
             if (totalProgressSlider != null && Mathf.Abs(totalProgressSlider.value - targetProgressRatio) > 0.001f)
                 totalProgressSlider.value = Mathf.Lerp(totalProgressSlider.value, targetProgressRatio, Time.deltaTime * 10f);
 
-            if (lastCoins >= 0 && Mathf.Abs(displayedCoins - lastCoins) > 0.4f && coinsText != null)
+            if (lastMoney >= 0.0 && System.Math.Abs(displayedMoney - lastMoney) > 0.02 && coinsText != null)
             {
-                displayedCoins = Mathf.MoveTowards(displayedCoins, lastCoins, Mathf.Max(25f, Mathf.Abs(lastCoins - displayedCoins) * 10f) * Time.unscaledDeltaTime);
-                int rounded = Mathf.RoundToInt(displayedCoins);
-                if (rounded != lastDisplayedCoinInt)
+                double diff = System.Math.Abs(lastMoney - displayedMoney);
+                double step = System.Math.Max(1.0, diff * 10.0) * Time.unscaledDeltaTime;
+                if (displayedMoney < lastMoney)
+                    displayedMoney = System.Math.Min(lastMoney, displayedMoney + step);
+                else
+                    displayedMoney = System.Math.Max(lastMoney, displayedMoney - step);
+
+                string fmt = UpgradeManager.FormatMoney(displayedMoney);
+                if (fmt != lastFormattedMoney)
                 {
-                    lastDisplayedCoinInt = rounded;
-                    coinsText.text = $"${rounded:N0}";
+                    lastFormattedMoney = fmt;
+                    coinsText.text = fmt;
                 }
+            }
+
+            if (achievementToastTimer > 0f)
+            {
+                achievementToastTimer -= Time.unscaledDeltaTime;
+                if (achievementToastTimer <= 0f && achievementToastRoot != null)
+                    achievementToastRoot.SetActive(false);
             }
 
             UpdateFrostAndColdFeedback();
@@ -341,45 +384,78 @@ namespace CleanSnow.UI
             targetProgressRatio = clamped / 100f;
 
             if (snowPercentText != null)
-                snowPercentText.text = $"DỌN TUYẾT: {clamped:F1}%";
+                snowPercentText.text = "DỌN TUYẾT: " + clamped.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + "%";
 
             if (totalProgressFillImage != null)
                 totalProgressFillImage.color = clamped >= 99.95f ? progressCompleteColor : progressNormalColor;
         }
 
-        private void UpdateCoins(int coins)
+        private void UpdateMoney(double money)
         {
             if (coinsText != null)
             {
-                if (lastCoins < 0)
+                if (lastMoney < 0.0)
                 {
-                    displayedCoins = coins;
-                    lastDisplayedCoinInt = coins;
-                    coinsText.text = $"${coins:N0}";
+                    displayedMoney = money;
+                    lastFormattedMoney = UpgradeManager.FormatMoney(money);
+                    coinsText.text = lastFormattedMoney;
                 }
-                else if (coins > lastCoins)
+                else if (money > lastMoney + 0.001)
                 {
                     FeedbackManager.Instance?.PunchScale(coinsText.transform, 1.15f, 0.16f);
                 }
-                else if (coins < lastCoins)
+                else if (money < lastMoney - 0.001)
                 {
-                    displayedCoins = coins;
-                    lastDisplayedCoinInt = coins;
-                    coinsText.text = $"${coins:N0}";
+                    displayedMoney = money;
+                    lastFormattedMoney = UpgradeManager.FormatMoney(money);
+                    coinsText.text = lastFormattedMoney;
                 }
             }
 
-            lastCoins = coins;
+            lastMoney = money;
+        }
+
+        private void UpdateAchievementTracker(long totalSnowballs)
+        {
+            if (achievementTrackerText == null || AchievementManager.Instance == null)
+                return;
+
+            if (AchievementManager.Instance.TryGetNextMilestone(out AchievementManager.MilestoneSpec next))
+            {
+                achievementTrackerText.text = $"Mốc tuyết: {AchievementManager.FormatCount(totalSnowballs)} / {AchievementManager.FormatCount(next.targetSnowballs)}";
+            }
+            else
+            {
+                achievementTrackerText.text = $"Huyền thoại: {AchievementManager.FormatCount(totalSnowballs)} / 6M cục!";
+            }
+        }
+
+        private void HandleAchievementUnlocked(AchievementManager.MilestoneSpec milestone)
+        {
+            if (achievementToastRoot != null)
+            {
+                achievementToastRoot.SetActive(true);
+                achievementToastTimer = 4.2f;
+                if (achievementToastTitle != null)
+                    achievementToastTitle.text = $"THÀNH TỰU: {milestone.titleVi.ToUpper()} (+{UpgradeManager.FormatMoney(milestone.rewardMoney)})";
+                if (achievementToastDesc != null)
+                    achievementToastDesc.text = milestone.descriptionVi;
+                FeedbackManager.Instance?.PunchScale(achievementToastRoot.transform, 1.08f, 0.22f);
+            }
+
+            UpdateAchievementTracker(AchievementManager.Instance != null ? AchievementManager.Instance.TotalSnowballsDug : milestone.targetSnowballs);
         }
 
         private void UpdateBag(float current, float max)
         {
+            int curInt = Mathf.FloorToInt(current + 0.001f);
+            int maxInt = Mathf.RoundToInt(max);
             if (bagText != null)
-                bagText.text = $"{trackedContainerLabel}: {Mathf.RoundToInt(current)} / {Mathf.RoundToInt(max)}";
+                bagText.text = $"{trackedContainerLabel}: {curInt} / {maxInt}";
 
             targetBagRatio = max > 0f ? Mathf.Clamp01(current / max) : 0f;
 
-            bool isFull = max > 0f && current >= max - 0.01f;
+            bool isFull = max > 0f && curInt >= maxInt;
             if (bagFillImage != null)
                 bagFillImage.color = isFull ? bagFullColor : bagNormalColor;
 
@@ -451,18 +527,15 @@ namespace CleanSnow.UI
             switch (mission)
             {
                 case GameManager.MissionState.FindCarKey:
-                    missionText.text = "Mục tiêu: Dọn sạch 100% hành tinh tuyết để nhận Chìa khóa xe!";
+                    missionText.text = "Mục tiêu: Dọn Hành Tinh Băng & chạm mốc 6,000,000 cục tuyết!";
                     break;
                 case GameManager.MissionState.KeySpawned:
-                    missionText.text = "ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!";
-                    FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
-                    break;
                 case GameManager.MissionState.ReturnToCar:
-                    missionText.text = "ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!";
+                    missionText.text = "TUYỆT ĐỈNH! Đã chinh phục Hành Tinh Băng!";
                     FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
                     break;
                 case GameManager.MissionState.Completed:
-                    missionText.text = "HOÀN THÀNH 100%! Hành tinh tuyết đã sạch bóng!";
+                    missionText.text = "HOÀN THÀNH! Huyền Thoại 6 Triệu Cục Tuyết!";
                     break;
             }
         }
@@ -483,7 +556,7 @@ namespace CleanSnow.UI
             UpdateSnowProgress(100f);
             if (totalProgressSlider != null)
                 totalProgressSlider.value = 1f;
-            ShowEventBanner("ĐÃ DỌN SẠCH 100% HÀNH TINH TUYẾT! Hãy quay lại xe hơi để về nhà!", 8.0f);
+            ShowEventBanner("CHÚC MỪNG! ĐÃ DỌN SẠCH 100% HÀNH TINH BĂNG!", 8.0f);
         }
 
         private void UpdateTemperature(float current, float max, bool isWarm)
