@@ -65,10 +65,11 @@ namespace CleanSnow.UI
         private const float PunchDuration = 0.18f;
         private const float ShakeDuration = 0.26f;
 
-        private static readonly Color ColorAffordable = new Color(0.082f, 0.502f, 0.239f, 1f);   // #15803D
-        private static readonly Color ColorUnaffordable = new Color(0.851f, 0.220f, 0.161f, 1f); // #D93829
-        private static readonly Color ColorNavy = new Color(0.106f, 0.231f, 0.435f, 1f);         // #1B3B6F
-        private static readonly Color ColorLockedText = new Color(0.32f, 0.39f, 0.49f, 1f);
+        private static readonly Color ColorAffordable = new Color(0.059f, 0.090f, 0.165f, 1f);   // #0F172A on Safety Amber
+        private static readonly Color ColorUnaffordable = new Color(0.973f, 0.443f, 0.443f, 1f); // #F87171 crisp coral
+        private static readonly Color ColorEquipReady = new Color(0.220f, 0.741f, 0.973f, 1f);   // #38BDF8 Ice Cyan
+        private static readonly Color ColorTitleActive = new Color(0.945f, 0.961f, 0.976f, 1f);  // #F1F5F9
+        private static readonly Color ColorLockedText = new Color(0.392f, 0.455f, 0.545f, 1f);   // #64748B
         private static readonly Color ColorWhite = Color.white;
 
         private void Awake()
@@ -150,7 +151,7 @@ namespace CleanSnow.UI
                 iconImage.sprite = icon;
                 iconImage.enabled = icon != null;
                 iconImage.color = buttonState == ButtonVisualState.Locked
-                    ? new Color(0.86f, 0.89f, 0.94f, 0.80f)
+                    ? new Color(0.75f, 0.80f, 0.88f, 0.48f)
                     : Color.white;
             }
 
@@ -158,8 +159,8 @@ namespace CleanSnow.UI
             {
                 titleText.text = title;
                 titleText.color = buttonState == ButtonVisualState.Locked
-                    ? new Color(0.28f, 0.36f, 0.48f, 0.88f)
-                    : ColorNavy;
+                    ? ColorLockedText
+                    : ColorTitleActive;
             }
 
             if (badgeRoot != null)
@@ -218,17 +219,22 @@ namespace CleanSnow.UI
                         actionButtonBg.sprite = btnEquippedSprite != null ? btnEquippedSprite : btnCreamSprite;
                         actionButtonBg.color = Color.white;
                         break;
-                    case ButtonVisualState.EquipReady:
+                    case ButtonVisualState.Affordable:
                         actionButtonBg.sprite = btnGoldSprite != null ? btnGoldSprite : btnCreamSprite;
                         actionButtonBg.color = Color.white;
                         break;
+                    case ButtonVisualState.EquipReady:
+                        actionButtonBg.sprite = btnCreamSprite;
+                        actionButtonBg.color = Color.white;
+                        break;
                     case ButtonVisualState.Locked:
+                    case ButtonVisualState.Maxed:
                         actionButtonBg.sprite = btnLockedSprite != null ? btnLockedSprite : btnCreamSprite;
                         actionButtonBg.color = Color.white;
                         break;
                     case ButtonVisualState.Unaffordable:
                         actionButtonBg.sprite = btnCreamSprite;
-                        actionButtonBg.color = new Color(1f, 1f, 1f, 0.72f);
+                        actionButtonBg.color = new Color(0.88f, 0.92f, 0.98f, 0.92f);
                         break;
                     default:
                         actionButtonBg.sprite = btnCreamSprite;
@@ -248,14 +254,18 @@ namespace CleanSnow.UI
                     case ButtonVisualState.Unaffordable:
                         actionLabelText.color = ColorUnaffordable;
                         break;
+                    case ButtonVisualState.EquipReady:
+                        actionLabelText.color = ColorEquipReady;
+                        break;
                     case ButtonVisualState.Equipped:
                         actionLabelText.color = ColorWhite;
                         break;
                     case ButtonVisualState.Locked:
+                    case ButtonVisualState.Maxed:
                         actionLabelText.color = ColorLockedText;
                         break;
                     default:
-                        actionLabelText.color = ColorNavy;
+                        actionLabelText.color = ColorTitleActive;
                         break;
                 }
             }

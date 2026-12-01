@@ -39,6 +39,7 @@ namespace CleanSnow.Core
         private PlayerController playerController;
         private SnowPlowTruck plowTruck;
         private HUDController hudController;
+        private FabricatorTerminal fabricatorTerminal;
         private MaterialPropertyBlock buttonPropBlock;
 
         private Vector3 closedLocalPos;
@@ -146,8 +147,11 @@ namespace CleanSnow.Core
         {
             bool uiLocked = GameManager.Instance != null && GameManager.Instance.IsGameplayInputLocked;
             bool drivingTruck = plowTruck != null && plowTruck.IsPlayerDriving;
+            if (fabricatorTerminal == null)
+                fabricatorTerminal = FindFirstObjectByType<FabricatorTerminal>();
+            bool lookingAtFabricator = fabricatorTerminal != null && fabricatorTerminal.IsPromptActive;
 
-            if (uiLocked || drivingTruck || playerController == null)
+            if (uiLocked || drivingTruck || lookingAtFabricator || playerController == null)
             {
                 ClearPromptIfOwned();
                 return;

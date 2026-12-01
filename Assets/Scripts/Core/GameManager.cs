@@ -32,6 +32,7 @@ namespace CleanSnow.Core
 
         [Header("Scene References")]
         [SerializeField] private UpgradePanelUI upgradePanelUI;
+        [SerializeField] private FabricatorTerminal fabricatorTerminal;
         [SerializeField] private VictoryPanelUI victoryPanelUI;
         [SerializeField] private HiddenCarKey hiddenCarKey;
         [SerializeField] private ParkedCar parkedCar;
@@ -68,6 +69,9 @@ namespace CleanSnow.Core
 
             if (upgradePanelUI != null)
                 upgradePanelUI.SetVisible(false);
+
+            if (fabricatorTerminal == null)
+                fabricatorTerminal = FindFirstObjectByType<FabricatorTerminal>();
 
             if (victoryPanelUI != null)
                 victoryPanelUI.Hide();
@@ -183,6 +187,9 @@ namespace CleanSnow.Core
             if (upgradePanelUI != null)
                 upgradePanelUI.SetVisible(false);
 
+            if (fabricatorTerminal == null)
+                fabricatorTerminal = FindFirstObjectByType<FabricatorTerminal>();
+
             if (EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(null);
 
@@ -193,9 +200,24 @@ namespace CleanSnow.Core
         public void ToggleUpgradePanel()
         {
             if (IsUpgradePanelOpen)
+            {
                 CloseUpgradePanel();
-            else
-                OpenUpgradePanel();
+                return;
+            }
+
+            if (fabricatorTerminal != null)
+            {
+                Camera cam = Camera.main;
+                Vector3 pos = cam != null ? cam.transform.position : Vector3.zero;
+                bool insideWarehouse = Mathf.Abs(pos.x) <= 5.5f && pos.z >= -13.5f && pos.z <= 2.5f;
+                if (insideWarehouse)
+                {
+                    fabricatorTerminal.BeginTerminalView();
+                    return;
+                }
+            }
+
+            OpenUpgradePanel();
         }
 
         public void NotifyKeyCollected()
@@ -223,6 +245,9 @@ namespace CleanSnow.Core
 
             if (upgradePanelUI != null)
                 upgradePanelUI.SetVisible(false);
+
+            if (fabricatorTerminal == null)
+                fabricatorTerminal = FindFirstObjectByType<FabricatorTerminal>();
 
             SetCursorLocked(false);
 

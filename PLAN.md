@@ -566,4 +566,21 @@ Assets/
   - [x] **Lỗi trùng 2 găng tay `BareHands`:** Xóa vĩnh viễn object `ToolHolder` cũ trong `Player.prefab`.
 - [x] **6. Kiểm thử Play Mode toàn diện & Kiểm tra trực quan Game View**
   - [x] Xác nhận qua Play Mode tự động đạt toàn bộ `24/24` kiểm tra (`6,176,948` tuyết, đào 1:1 `0 -> 1 -> 2` cục, `$0.1/cục`, `0/15/120/850/4500`, `6M` kích hoạt `Victory`, `0` console error/warning) và kiểm tra trực quan 4 ảnh Game View sạch tuyệt đối.
-- [ ] **7. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp (chưa push GitHub)**
+- [x] **7. Người dùng vào Unity Editor bấm Play để trải nghiệm trực tiếp** *(Đã tiếp tục thay bàn gỗ bằng Trạm In 3D Tự Động `ArcticFabricatorTerminal` & đồng bộ toàn bộ HUD/Shop sang Polar Industrial OS bên dưới)*
+
+---
+
+### Thay Bàn Gỗ Bằng Trạm In 3D Tự Động `ArcticFabricatorTerminal` & Đồng Bộ UI/UX Polar Industrial OS *(Đã hoàn tất & kiểm thử Play Mode)*
+
+- [x] **1. Dựng `ArcticFabricatorTerminal.fbx` bằng Blender 5.3 & Lắp đặt trong Nhà Kho**
+  - [x] Lưu file script & nguồn tại [build_arctic_fabricator.py](file:///c:/UnityFile/CleanSnow/tools/build_arctic_fabricator.py) và [arctic_fabricator.blend](file:///c:/UnityFile/CleanSnow/tools/arctic_fabricator.blend), xuất FBX sạch vào [ArcticFabricatorTerminal.fbx](file:///c:/UnityFile/CleanSnow/Assets/Models/Props/ArcticFabricatorTerminal.fbx) (`FabricatorChassis`, `FabricatorGlass` trong suốt, `PreviewAnchor`, `LaserEmitterTip`, vát cạnh công nghiệp, bệ sọc cảnh báo vàng-đen, màn hình nghiêng `26°`, bàn phím nghiêng `20°` & cáp Bezier phía sau).
+  - [x] Gỡ bỏ hoàn toàn `ArcticWorkbench` cũ (bao gồm cả block `Missing Prefab` mồ côi trong YAML của [MainGame.unity](file:///c:/UnityFile/CleanSnow/Assets/Scenes/MainGame.unity)), tạo 6 material URP tại `Assets/Materials/Fabricator/` (kể cả `Mat_Fab_Glass.mat` Transparent) và đặt `ArcticFabricatorTerminal` sát tường kho tại `(-4.05, 0, -1.85)` tránh chói cửa sổ.
+- [x] **2. Tương tác Terminal `FabricatorTerminal.cs` & Xem trước In 3D trực tiếp**
+  - [x] Tạo [FabricatorTerminal.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/FabricatorTerminal.cs): hiện nhắc nhở `[E] Truy cập Trạm Chế Tạo Tự Động` trong phạm vi `<= 3.0m`, lướt camera `0.35s` căn buồng in 3D sang nửa trái màn hình, hiển thị & xoay model 3D/holo của vật phẩm đang chọn trong `PreviewAnchor`, và phát tia laser cyan + tia lửa hàn `0.50s` khi chế tạo/nâng cấp thành công.
+  - [x] Cập nhật [GameManager.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/GameManager.cs) (`Tab`/`B` trong nhà kho mở qua `BeginTerminalView()`) và [HeavyIronDoorController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/Core/HeavyIronDoorController.cs) (nhường quyền prompt `[E]` khi `FabricatorTerminal.IsPromptActive`).
+- [x] **3. Đại tu toàn bộ HUD & Shop sang chuẩn Polar Industrial OS (`#121A24` / `#F59E0B` / `#38BDF8`)**
+  - [x] Sinh bộ 22 sprite UI tại `Assets/UI/Sprites/` và dựng lại [MainHUDCanvas.prefab](file:///c:/UnityFile/CleanSnow/Assets/Prefabs/UI/MainHUDCanvas.prefab) cùng [HUDController.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/HUDController.cs): thanh tiến độ gọn `TIẾN ĐỘ DỌN TUYẾT — 0.0%` có vạch `25/50/75%` (gỡ bỏ banner thừa), cụm góc dưới trái gộp `Túi tuyết`, `Thân nhiệt` (hổ phách ấm ở `100%`, chuyển xanh băng `<50%` và nhấp nháy đỏ `<25%`) và chip `Cột sưởi [F]: 0/3`, cụm Hotbar 5 ô góc dưới phải hiển thị đủ 5 icon 3D, cùng chip `[Tab] Trạm In 3D` một dòng góc trên phải.
+  - [x] Chuyển [UpgradePanelUI.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/UpgradePanelUI.cs) và [ShopItemCard.cs](file:///c:/UnityFile/CleanSnow/Assets/Scripts/UI/ShopItemCard.cs) thành giao diện Terminal **3 Tab** (`IN DỤNG CỤ` | `NÂNG CẤP GIÁP` | `ROBOT & TRẠM`), thẻ tối `#1B2636`, trạng thái nút `CHẾ TẠO — $X` / `NÂNG CẤP — $X` / `TRANG BỊ` / `ĐANG DÙNG` / `ĐÃ KHÓA`, và `System Terminal Status Toast` (`[HỆ THỐNG]` / `[HOÀN TẤT]`).
+- [x] **4. Kiểm thử Play Mode, Console (`0` lỗi, `0` cảnh báo) & Nghiệm thu 3 ảnh 1280×720**
+  - [x] Chạy kiểm thử Play Mode đạt `13/13 PASS`, Console sạch (`consoleErrors: 0`, `consoleWarnings: 0`), và nghiệm thu trực quan 3 ảnh Game View (`verify_polar_warehouse_hud.png`, `verify_polar_fabricator_closeup.png`, `verify_polar_terminal_open.png`).
+- [x] **5. Người dùng nghiệm thu trong Unity Editor & push lên GitHub**

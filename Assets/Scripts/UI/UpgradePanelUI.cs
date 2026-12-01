@@ -84,31 +84,21 @@ namespace CleanSnow.UI
         [SerializeField] private Sprite iconComingSoon;
         [SerializeField] private Sprite iconAchievement;
 
+        public static event Action<string> OnItemPreviewRequested;
+        public static event Action<string> OnItemCrafted;
+
         private readonly List<CardViewModel> activeModels = new List<CardViewModel>(8);
         private int activeTabIndex;
         private string lastHoveredItemId;
         private float bubbleTimer;
         private float bubbleAnimTimer;
-        private int funnyLineIndex;
 
-        private const float BubbleVisibleDuration = 2.0f;
+        private const float BubbleVisibleDuration = 2.6f;
 
-        private static readonly Color ColorNavy = new Color(0.106f, 0.231f, 0.435f, 1f);
-        private static readonly Color ColorMutedText = new Color(0.35f, 0.43f, 0.54f, 1f);
-
-        private static readonly string[] PoorFunnyLines =
-        {
-            "Chưa đủ tiền rồi, ra xúc thêm tuyết nhé!",
-            "Ví đang mỏng lắm, ghé lò tan tuyết kiếm thêm tiền nào!",
-            "Còn thiếu một chút nữa thôi, cố lên!"
-        };
-
-        private static readonly string[] LockedFunnyLines =
-        {
-            "Cần mở khóa món cấp trước đã!",
-            "Hãy sở hữu trang bị bậc trước để mở món này!",
-            "Chưa đủ điều kiện mở khóa rồi!"
-        };
+        private static readonly Color ColorActiveTabText = new Color(0.059f, 0.090f, 0.165f, 1f);    // #0F172A on Safety Amber
+        private static readonly Color ColorInactiveTabText = new Color(0.580f, 0.639f, 0.722f, 1f);  // #94A3B8 on Dark Steel
+        private static readonly Color ColorAmberButtonText = new Color(0.059f, 0.090f, 0.165f, 1f);  // #0F172A
+        private static readonly Color ColorMutedText = new Color(0.580f, 0.639f, 0.722f, 1f);        // #94A3B8
 
         private void Awake()
         {
@@ -141,8 +131,7 @@ namespace CleanSnow.UI
             }
             if (tabAchievementsButton != null)
             {
-                tabAchievementsButton.onClick.RemoveAllListeners();
-                tabAchievementsButton.onClick.AddListener(() => SelectTab(3));
+                tabAchievementsButton.gameObject.SetActive(false);
             }
 
             if (cardPool != null)
@@ -276,12 +265,16 @@ namespace CleanSnow.UI
                 bubbleTimer = 0f;
                 ApplyTabVisualState();
                 RefreshUI();
+                string previewId = !string.IsNullOrEmpty(lastHoveredItemId)
+                    ? lastHoveredItemId
+                    : (activeModels.Count > 0 ? activeModels[0].id : "tool_snow_shovel");
+                OnItemPreviewRequested?.Invoke(previewId);
             }
         }
 
         public void SelectTab(int tabIndex)
         {
-            int next = Mathf.Clamp(tabIndex, 0, 3);
+            int next = Mathf.Clamp(tabIndex, 0, 2);
             if (next != activeTabIndex)
                 lastHoveredItemId = null;
 
@@ -297,6 +290,8 @@ namespace CleanSnow.UI
 
             ApplyTabVisualState();
             RefreshUI();
+            if (activeModels.Count > 0)
+                OnItemPreviewRequested?.Invoke(activeModels[0].id);
         }
 
         private void ApplyTabVisualState()
@@ -304,7 +299,6 @@ namespace CleanSnow.UI
             SetTabVisual(tabToolsBg, tabToolsButton, activeTabIndex == 0);
             SetTabVisual(tabUpgradesBg, tabUpgradesButton, activeTabIndex == 1);
             SetTabVisual(tabAutomationBg, tabAutomationButton, activeTabIndex == 2);
-            SetTabVisual(tabAchievementsBg, tabAchievementsButton, activeTabIndex == 3);
         }
 
         private void SetTabVisual(Image bg, Button btn, bool active)
@@ -319,7 +313,7 @@ namespace CleanSnow.UI
             {
                 TMP_Text label = btn.GetComponentInChildren<TMP_Text>(true);
                 if (label != null)
-                    label.color = ColorNavy;
+                    label.color = active ? ColorActiveTabText : ColorInactiveTabText;
             }
         }
 
@@ -337,11 +331,11 @@ namespace CleanSnow.UI
                     FeedbackManager.Instance?.PunchScale(coinPillTransform, 1.12f, 0.16f);
                 if (sellAllButton != null)
                     FeedbackManager.Instance?.PunchScale(sellAllButton.transform, 1.07f, 0.14f);
-                ShowSpeechBubble($"Tuyệt vời! Bán sạch túi tuyết nhận +{UpgradeManager.FormatMoney(earned)}!");
+                ShowSpeechBubble($"[HOÀN TẤT] Đã nạp & quy đổi khoang tuyết: +{UpgradeManager.FormatMoney(earned)}!");
             }
             else
             {
-                ShowSpeechBubble("Túi đang trống, hãy ra ngoài xúc thêm tuyết nhé!");
+                ShowSpeechBubble("[HỆ THỐNG] Khoang tuyết đang trống, chưa có dữ liệu quy đổi.");
             }
         }
 
@@ -372,23 +366,23 @@ namespace CleanSnow.UI
             double estMoney = mgr.EstimateBagSellMoney();
 
             if (bagStatusText != null)
-                bagStatusText.text = $"TÚI TUYẾT: {curCount:N0} / {maxCount:N0}";
+                bagStatusText.text = $"KHOANG CHỨA TUYẾT: {curCount:N0} / {maxCount:N0}";
 
             if (bagHintText != null)
                 bagHintText.text = hasSnow
-                    ? $"Quy đổi thành ~{UpgradeManager.FormatMoney(estMoney)} ($0.1 / cục tuyết)"
-                    : "Túi đang trống — 1 lần đào = 1 cục tuyết ($0.1)!";
+                    ? $"Nạp trực tiếp vào máy • Quy đổi ~{UpgradeManager.FormatMoney(estMoney)} ($0.1/cục)"
+                    : "Khoang tuyết trống — Nạp tự động khi quay về Trạm";
 
             if (sellAllButtonBg != null)
             {
                 sellAllButtonBg.sprite = hasSnow ? sellReadySprite : sellEmptySprite;
-                sellAllButtonBg.color = hasSnow ? Color.white : new Color(0.86f, 0.89f, 0.93f, 0.88f);
+                sellAllButtonBg.color = hasSnow ? Color.white : new Color(0.82f, 0.86f, 0.92f, 0.90f);
             }
 
             if (sellAllLabelText != null)
             {
-                sellAllLabelText.text = hasSnow ? $"BÁN TẤT CẢ (+{UpgradeManager.FormatMoney(estMoney)})" : "BÁN TẤT CẢ";
-                sellAllLabelText.color = hasSnow ? ColorNavy : ColorMutedText;
+                sellAllLabelText.text = hasSnow ? $"NẠP & QUY ĐỔI (+{UpgradeManager.FormatMoney(estMoney)})" : "NẠP & QUY ĐỔI";
+                sellAllLabelText.color = hasSnow ? ColorAmberButtonText : ColorMutedText;
             }
         }
 
@@ -450,7 +444,7 @@ namespace CleanSnow.UI
                 }
                 else
                 {
-                    btnText = UpgradeManager.FormatMoney(tool.unlockCost);
+                    btnText = $"CHẾ TẠO — {UpgradeManager.FormatMoney(tool.unlockCost)}";
                     state = mgr.CanAfford(tool.unlockCost)
                         ? ShopItemCard.ButtonVisualState.Affordable
                         : ShopItemCard.ButtonVisualState.Unaffordable;
@@ -498,7 +492,7 @@ namespace CleanSnow.UI
                 bool isMax = level >= spec.maxLevel;
                 int cost = spec.GetCostForLevel(level);
 
-                string btnText = isMax ? "TỐI ĐA" : UpgradeManager.FormatMoney(cost);
+                string btnText = isMax ? "TỐI ĐA" : $"NÂNG CẤP — {UpgradeManager.FormatMoney(cost)}";
                 ShopItemCard.ButtonVisualState state = isMax
                     ? ShopItemCard.ButtonVisualState.Maxed
                     : (mgr.CanAfford(cost) ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable);
@@ -593,7 +587,7 @@ namespace CleanSnow.UI
                 badge = null,
                 filledPips = botCount,
                 maxPips = maxBots,
-                buttonText = isMaxBots ? "TỐI ĐA" : UpgradeManager.FormatMoney(botCost),
+                buttonText = isMaxBots ? "TỐI ĐA" : $"CHẾ TẠO — {UpgradeManager.FormatMoney(botCost)}",
                 buttonState = isMaxBots
                     ? ShopItemCard.ButtonVisualState.Maxed
                     : (mgr.CanAfford(botCost) ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable),
@@ -625,7 +619,7 @@ namespace CleanSnow.UI
             else
             {
                 upgState = mgr.CanAfford(upgCost) ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable;
-                upgBtnText = UpgradeManager.FormatMoney(upgCost);
+                upgBtnText = $"NÂNG CẤP — {UpgradeManager.FormatMoney(upgCost)}";
             }
 
             string upgDesc = !hasAnyBot
@@ -666,7 +660,7 @@ namespace CleanSnow.UI
                 badge = null,
                 filledPips = beaconsOwned,
                 maxPips = maxBeacons,
-                buttonText = isMaxBeacons ? "TỐI ĐA" : UpgradeManager.FormatMoney(beaconCost),
+                buttonText = isMaxBeacons ? "TỐI ĐA" : $"CHẾ TẠO — {UpgradeManager.FormatMoney(beaconCost)}",
                 buttonState = isMaxBeacons
                     ? ShopItemCard.ButtonVisualState.Maxed
                     : (mgr.CanAfford(beaconCost) ? ShopItemCard.ButtonVisualState.Affordable : ShopItemCard.ButtonVisualState.Unaffordable),
@@ -813,6 +807,7 @@ namespace CleanSnow.UI
 
             lastHoveredItemId = card.ItemId;
             ApplyFooter(card.HoverTitle, card.HoverDescription, card.HoverIcon);
+            OnItemPreviewRequested?.Invoke(card.ItemId);
         }
 
         private void HandleCardClicked(ShopItemCard card)
@@ -844,31 +839,35 @@ namespace CleanSnow.UI
                     card.PlayPurchasePunch();
                     if (coinPillTransform != null)
                         FeedbackManager.Instance?.PunchScale(coinPillTransform, 1.12f, 0.16f);
+                    OnItemCrafted?.Invoke(vm.id);
+                    ShowSpeechBubble($"[HOÀN TẤT] Đã in thành công: {vm.title}!");
                     break;
 
                 case ShopActionResult.Equipped:
                     RefreshUI();
                     card.PlayPurchasePunch();
+                    OnItemCrafted?.Invoke(vm.id);
+                    ShowSpeechBubble($"[HOÀN TẤT] Đã nạp & trang bị: {vm.title}.");
                     break;
 
                 case ShopActionResult.InsufficientCoins:
                     card.PlayRejectShake();
-                    ShowSpeechBubble(PoorFunnyLines[funnyLineIndex++ % PoorFunnyLines.Length]);
+                    ShowSpeechBubble("[HỆ THỐNG] Tín dụng không đủ để chế tạo.");
                     break;
 
                 case ShopActionResult.LockedPrerequisite:
                     card.PlayRejectShake();
-                    ShowSpeechBubble(LockedFunnyLines[funnyLineIndex++ % LockedFunnyLines.Length]);
+                    ShowSpeechBubble("[HỆ THỐNG] Yêu cầu chế tạo bản thiết kế bậc trước.");
                     break;
 
                 case ShopActionResult.ComingSoon:
                     card.PlayRejectShake();
-                    ShowSpeechBubble("Trang bị này sắp ra mắt tại Trạm Bắc Cực!");
+                    ShowSpeechBubble("[HỆ THỐNG] Mô-đun này đang bảo trì nâng cấp.");
                     break;
 
                 case ShopActionResult.MaxLevel:
                     card.PlayRejectShake();
-                    ShowSpeechBubble("Món này đã đạt cấp tối đa rồi!");
+                    ShowSpeechBubble("[HỆ THỐNG] Mô-đun đã đạt công suất tối đa.");
                     break;
             }
         }
@@ -876,7 +875,7 @@ namespace CleanSnow.UI
         private void ApplyFooter(string title, string description, Sprite icon)
         {
             if (footerTitleText != null)
-                footerTitleText.text = string.IsNullOrEmpty(title) ? "TRẠM NÂNG CẤP" : title;
+                footerTitleText.text = string.IsNullOrEmpty(title) ? "TRẠM IN 3D & CẤP PHÁT" : title;
 
             if (footerDescText != null)
                 footerDescText.text = string.IsNullOrEmpty(description)
