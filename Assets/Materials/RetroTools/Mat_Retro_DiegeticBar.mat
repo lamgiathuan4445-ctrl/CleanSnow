@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Mat_Retro_DiegeticBar
+  m_Shader: {fileID: 4800000, guid: f626fc6795a9f4e44a0ba73b1133b046, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _FillAmount: 0.35
+    - _GlowStrength: 2.2
+    - _Pulse: 0
+    - _Segments: 6
+    m_Colors:
+    - _BorderColor: {r: 0.11764706, g: 0.16078432, b: 0.23137255, a: 1}
+    - _EmptyColor: {r: 0.05882353, g: 0.09019608, b: 0.16470589, a: 1}
+    - _FillColor: {r: 0.023529412, g: 0.7137255, b: 0.83137256, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

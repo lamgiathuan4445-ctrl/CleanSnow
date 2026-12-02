@@ -3,12 +3,77 @@ guid: 686c6b8bbe7e5a741bc30d5cae0f9762
 ModelImporter:
   serializedVersion: 24000
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Arm_ArmorYellow
+    second: {fileID: 2100000, guid: d952c02d311bc444a970ed7e4815be3d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Arm_CuffOrange
+    second: {fileID: 2100000, guid: 3ba6a6215cfe58f41b4bc67015d022c5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Arm_GloveSlate
+    second: {fileID: 2100000, guid: 8dbd9da3d46d4cf4d945ca9600cab1c8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Arm_PalmPad
+    second: {fileID: 2100000, guid: 8c1fd18bb5b2bb84794845b98112ee8b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Arm_ParkaSlate
+    second: {fileID: 2100000, guid: 1cb29e58c8330c04ba802e7664f7eaf9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_CreamNozzle
+    second: {fileID: 2100000, guid: 1a49c2e91d8b3ff4d9c5085db52897e3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_CyanLED
+    second: {fileID: 2100000, guid: 6642fad3f73f4394a9b81374a5365255, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_DarkSlate
+    second: {fileID: 2100000, guid: fdc12c2d263a6484fb7e7370927d5f42, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_DiegeticBar
+    second: {fileID: 2100000, guid: 81bfcc0651c84b24da4f87078d242d2e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_HazardStripe
+    second: {fileID: 2100000, guid: 63344bb3ab71d6a44928d4019dd4b3d9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_OrangeAccent
+    second: {fileID: 2100000, guid: 87e3a5d3efd48f941b5ce7bb004ea1d3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_Titanium
+    second: {fileID: 2100000, guid: cb487cb7df79ccb489a9a3e2e35b776c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Mat_Retro_YellowBody
+    second: {fileID: 2100000, guid: 900a6b2f92e438a4b9bb003f788b6a0f, type: 2}
   materials:
-    materialImportMode: 2
+    materialImportMode: 1
     materialName: 0
     materialSearch: 1
-    materialLocation: 1
+    materialLocation: 0
     searchTexturesGlobally: 0
   animations:
     legacyGenerateAnimations: 4

@@ -235,6 +235,7 @@ GameObject:
   m_Component:
   - component: {fileID: 3632099257369683409}
   - component: {fileID: 3260113166845864942}
+  - component: {fileID: 4491510207195537784}
   m_Layer: 0
   m_Name: FPPViewmodelRig
   m_TagString: Untagged
@@ -290,6 +291,28 @@ MonoBehaviour:
   swaySmooth: 14
   walkBobFreq: 9.5
   walkBobAmp: 0.012
+--- !u!114 &4491510207195537784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7274508290143005906}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35191b281837cb74e940e4505d66f92c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  snowContainer: {fileID: 693757857021849817}
+  clearerAgent: {fileID: 297088790875947055}
+  playerTemperature: {fileID: 623215149356106985}
+  normalCyanColor: {r: 0.024, g: 0.714, b: 0.831, a: 1}
+  warnYellowColor: {r: 0.918, g: 0.702, b: 0.031, a: 1}
+  fullOrangeColor: {r: 0.918, g: 0.345, b: 0.047, a: 1}
+  frostBuildRate: 0.15
+  frostMeltRate: 0.28
+  warmZoneMeltRate: 0.85
+  maxFrostAmount: 0.78
 --- !u!1 &7641867032591831731
 GameObject:
   m_ObjectHideFlags: 0
@@ -5431,6 +5454,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[5]'
       value: 
       objectReference: {fileID: 2100000, guid: 882aff8ba9fe8344785418ea6f48456e, type: 2}
+    - target: {fileID: -3668282672116188301, guid: 686c6b8bbe7e5a741bc30d5cae0f9762, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 81bfcc0651c84b24da4f87078d242d2e, type: 2}
     - target: {fileID: 919132149155446097, guid: 686c6b8bbe7e5a741bc30d5cae0f9762, type: 3}
       propertyPath: m_Name
       value: Tool_SnowShovel
@@ -5522,6 +5549,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[4]'
       value: 
       objectReference: {fileID: 2100000, guid: c1cc7d1fee5957d42b51b6f27cf4b5d6, type: 2}
+    - target: {fileID: -3668282672116188301, guid: f576b1b4a5465db45909682b5a5f8350, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 81bfcc0651c84b24da4f87078d242d2e, type: 2}
     - target: {fileID: 919132149155446097, guid: f576b1b4a5465db45909682b5a5f8350, type: 3}
       propertyPath: m_Name
       value: Tool_WidePusher
@@ -5721,6 +5752,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[5]'
       value: 
       objectReference: {fileID: 2100000, guid: ba033211c69b6084b90587563d4d3816, type: 2}
+    - target: {fileID: -3668282672116188301, guid: fc6e90e250feb7b448bfa596b9df7922, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 81bfcc0651c84b24da4f87078d242d2e, type: 2}
     - target: {fileID: 919132149155446097, guid: fc6e90e250feb7b448bfa596b9df7922, type: 3}
       propertyPath: m_Name
       value: Tool_ThermalMelter
@@ -5818,6 +5853,10 @@ PrefabInstance:
       propertyPath: 'm_Materials.Array.data[4]'
       value: 
       objectReference: {fileID: 2100000, guid: ba033211c69b6084b90587563d4d3816, type: 2}
+    - target: {fileID: -3668282672116188301, guid: e75c4d291b6d653418758bf7bdfd879c, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 81bfcc0651c84b24da4f87078d242d2e, type: 2}
     - target: {fileID: 919132149155446097, guid: e75c4d291b6d653418758bf7bdfd879c, type: 3}
       propertyPath: m_Name
       value: Tool_SnowBlower

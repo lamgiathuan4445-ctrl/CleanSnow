@@ -225,8 +225,8 @@ namespace CleanSnow.Player
 
         private void AnimateShovel(float dt, bool clearing)
         {
-            Vector3 restPos = new Vector3(0.25f, -0.25f, 0.44f);
-            Vector3 restRot = new Vector3(16f, -18f, -6f);
+            Vector3 restPos = new Vector3(0.26f, -0.24f, 0.42f);
+            Vector3 restRot = new Vector3(14f, -22f, -8f);
 
             Vector3 animPos = Vector3.zero;
             Vector3 animRot = Vector3.zero;
@@ -291,8 +291,8 @@ namespace CleanSnow.Player
 
         private void AnimatePusher(float dt, bool clearing)
         {
-            Vector3 restPos = new Vector3(0.24f, -0.26f, 0.44f);
-            Vector3 restRot = new Vector3(14f, -14f, -4f);
+            Vector3 restPos = new Vector3(0.25f, -0.19f, 0.44f);
+            Vector3 restRot = new Vector3(13f, -21f, -4f);
 
             Vector3 animPos = Vector3.zero;
             Vector3 animRot = Vector3.zero;
@@ -324,16 +324,16 @@ namespace CleanSnow.Player
 
         private void AnimateBlowerOrMelter(float dt, bool clearing, bool isMelter)
         {
-            Vector3 restPos = isMelter ? new Vector3(0.27f, -0.30f, 0.52f) : new Vector3(0.27f, -0.31f, 0.54f);
-            Vector3 restRot = isMelter ? new Vector3(4f, -12f, 0f) : new Vector3(5f, -12f, 0f);
+            Vector3 restPos = isMelter ? new Vector3(0.28f, -0.28f, 0.50f) : new Vector3(0.29f, -0.30f, 0.53f);
+            Vector3 restRot = isMelter ? new Vector3(4f, -22f, 10f) : new Vector3(5f, -24f, 14f);
 
-            float targetRecoilZ = clearing ? -0.042f : 0f;
-            float targetRecoilPitch = clearing ? -3.2f : 0f;
+            float targetRecoilZ = clearing ? -0.048f : 0f;
+            float targetRecoilPitch = clearing ? -3.6f : 0f;
             recoilZ = Mathf.Lerp(recoilZ, targetRecoilZ, dt * 16f);
             recoilPitch = Mathf.Lerp(recoilPitch, targetRecoilPitch, dt * 16f);
 
             Vector3 rumble = clearing
-                ? new Vector3(Mathf.Sin(Time.time * 42f) * 0.0035f, Mathf.Cos(Time.time * 48f) * 0.0035f, recoilZ)
+                ? new Vector3(Mathf.Sin(Time.time * 42f) * 0.0045f, Mathf.Cos(Time.time * 48f) * 0.0045f, recoilZ)
                 : Vector3.zero;
 
             GameObject activeObj = isMelter ? thermalMelterObj : snowBlowerObj;
@@ -346,11 +346,11 @@ namespace CleanSnow.Player
                 Vector3 rearGrip = tt.localPosition;
                 Vector3 frontGrip = isMelter
                     ? rearGrip + tt.localRotation * new Vector3(-0.08f, -0.02f, 0.24f)
-                    : rearGrip + tt.localRotation * new Vector3(-0.14f, 0.06f, 0.08f);
+                    : rearGrip + tt.localRotation * new Vector3(-0.14f, -0.02f, 0.14f);
 
                 Vector3 frontRot = isMelter
                     ? new Vector3(8f + recoilPitch, 28f, -16f)
-                    : new Vector3(8f + recoilPitch, 34f, -18f);
+                    : new Vector3(8f + recoilPitch, 32f, -18f);
 
                 LerpArm(rightArm, rearGrip, restRot + new Vector3(recoilPitch, 0f, 0f), dt * 20f);
                 LerpArm(leftArm, frontGrip, frontRot, dt * 20f);
@@ -372,6 +372,11 @@ namespace CleanSnow.Player
 
             if (blowerJetParticle != null)
             {
+                if (isBlower && snowBlowerObj != null)
+                {
+                    blowerJetParticle.transform.position = snowBlowerObj.transform.TransformPoint(new Vector3(0f, 0.085f, 0.78f));
+                    blowerJetParticle.transform.rotation = snowBlowerObj.transform.rotation;
+                }
                 bool emit = clearing && isBlower;
                 if (emit && !blowerJetParticle.isPlaying) blowerJetParticle.Play();
                 else if (!emit && blowerJetParticle.isPlaying) blowerJetParticle.Stop();
@@ -379,6 +384,11 @@ namespace CleanSnow.Player
 
             if (melterSteamParticle != null)
             {
+                if (isMelter && thermalMelterObj != null)
+                {
+                    melterSteamParticle.transform.position = thermalMelterObj.transform.TransformPoint(new Vector3(0f, 0.095f, 0.84f));
+                    melterSteamParticle.transform.rotation = thermalMelterObj.transform.rotation;
+                }
                 bool emit = clearing && isMelter;
                 if (emit && !melterSteamParticle.isPlaying) melterSteamParticle.Play();
                 else if (!emit && melterSteamParticle.isPlaying) melterSteamParticle.Stop();
@@ -386,6 +396,8 @@ namespace CleanSnow.Player
 
             if (melterCoreLight != null && isMelter)
             {
+                if (thermalMelterObj != null)
+                    melterCoreLight.transform.position = thermalMelterObj.transform.TransformPoint(new Vector3(0f, 0.095f, 0.85f));
                 melterCoreLight.enabled = true;
                 float targetIntensity = clearing ? (3.2f + 1.2f * Mathf.Abs(Mathf.Sin(Time.time * 20f))) : 1.5f;
                 melterCoreLight.intensity = Mathf.Lerp(melterCoreLight.intensity, targetIntensity, Time.deltaTime * 14f);

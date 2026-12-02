@@ -1,6 +1,7 @@
 using System.Collections;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 using CleanSnow.Core;
 using CleanSnow.Player;
 using CleanSnow.Snow;
@@ -9,76 +10,101 @@ using CleanSnow.Upgrades;
 namespace CleanSnow.UI
 {
     /// <summary>
-    /// Controls the crisp Dark Frosted Glass Vietnamese HUD, 0%-100% hero progress bar,
-    /// cold survival feedback, and black-outlined FPP center crosshair.
+    /// Layer 1 — Helmet Visor HUD (Retro-Industrial Arctic Stylized):
+    /// Curved visor vignette corners, top rotating compass strip with station bearing,
+    /// orange objective pill + 10 progress dots, bottom-left radial arc capacity & temperature gauge,
+    /// bottom-center vector hotbar (1-5) + key legend, bottom-right cr currency, and 3D orange station waypoint.
     /// </summary>
     public class HUDController : MonoBehaviour
     {
         [System.Serializable]
         public struct HotbarSlotWidgets
         {
-            public UnityEngine.UI.Image background;
-            public UnityEngine.UI.Image icon;
-            public UnityEngine.UI.Image lockIcon;
+            public Image background;
+            public Image icon;
+            public Image lockIcon;
             public TMP_Text keyLabel;
         }
 
-        [Header("Top HUD")]
+        [Header("Layer 1 Visor Frame & Top Compass")]
+        [SerializeField] private GameObject visorFrameOverlay;
+        [SerializeField] private RectTransform compassTape;
+        [SerializeField] private RectTransform compassWaypointMarker;
+        [SerializeField] private TMP_Text compassWaypointDistText;
+        [SerializeField] private TMP_Text objectivePillText;
+        [SerializeField] private Image[] progressDots;
+
+        [Header("Top/Legacy Progress & Currency")]
         [SerializeField] private TMP_Text snowPercentText;
         [SerializeField] private TMP_Text coinsText;
         [SerializeField] private TMP_Text bagText;
-        [SerializeField] private UnityEngine.UI.Slider bagSlider;
-        [SerializeField] private UnityEngine.UI.Image bagFillImage;
+        [SerializeField] private Slider bagSlider;
+        [SerializeField] private Image bagFillImage;
         [SerializeField] private TMP_Text toolNameText;
         [SerializeField] private TMP_Text heatBeaconCountText;
         [SerializeField] private TMP_Text missionText;
         [SerializeField] private GameObject bagFullHintObject;
-        [SerializeField] private UnityEngine.UI.Button openUpgradeButton;
+        [SerializeField] private Button openUpgradeButton;
+
+        [Header("Bottom-Left Curved Visor Gauge")]
+        [SerializeField] private Image bagArcFillImage;
+        [SerializeField] private Image tempArcFillImage;
+        [SerializeField] private TMP_Text bagBigCountText;
+        [SerializeField] private TMP_Text bagMaxCountText;
+        [SerializeField] private TMP_Text activeToolSubText;
+        [SerializeField] private float gaugeArcMaxFill = 0.36f;
+
+        [Header("3D World Orange Waypoint")]
+        [SerializeField] private Transform waypointTarget;
+        [SerializeField] private RectTransform waypointMarkerRoot;
+        [SerializeField] private TMP_Text waypointDistanceText;
+        [SerializeField] private float waypointHideDistance = 11.5f;
 
         [Header("Crosshair")]
         [SerializeField] private GameObject crosshairRoot;
-        [SerializeField] private UnityEngine.UI.Image crosshairDotImage;
-        [SerializeField] private UnityEngine.UI.Image crosshairRingImage;
-        [SerializeField] private Color crosshairDefaultColor = new Color(1f, 1f, 1f, 0.85f);
-        [SerializeField] private Color crosshairSnowReadyColor = new Color(0.22f, 0.78f, 0.98f, 0.95f);
-        [SerializeField] private Color crosshairBagFullColor = new Color(0.98f, 0.45f, 0.09f, 0.95f);
+        [SerializeField] private Image crosshairDotImage;
+        [SerializeField] private Image crosshairRingImage;
+        [SerializeField] private Color crosshairDefaultColor = new Color(1f, 1f, 1f, 0.90f);
+        [SerializeField] private Color crosshairSnowReadyColor = new Color(0.024f, 0.714f, 0.831f, 0.98f); // #06B6D4
+        [SerializeField] private Color crosshairBagFullColor = new Color(0.918f, 0.345f, 0.047f, 0.98f);   // #EA580C
 
         [Header("Gameplay References")]
         [SerializeField] private SnowContainer playerSnowContainer;
         [SerializeField] private SnowClearerAgent playerClearer;
 
-        [Header("Interact Prompt (Stage 3)")]
+        [Header("Interact Prompt")]
         [SerializeField] private GameObject interactPromptObject;
         [SerializeField] private TMP_Text interactPromptText;
 
         [Header("Bag Bar Colors")]
-        [SerializeField] private Color bagNormalColor = new Color(0.878f, 0.949f, 0.996f, 1f); // #E0F2FE Ice White
-        [SerializeField] private Color bagFullColor = new Color(0.961f, 0.620f, 0.043f, 1f);   // #F59E0B Safety Amber
+        [SerializeField] private Color bagNormalColor = new Color(0.024f, 0.714f, 0.831f, 1f); // #06B6D4 Ice Cyan
+        [SerializeField] private Color bagFullColor = new Color(0.918f, 0.345f, 0.047f, 1f);   // #EA580C Rescue Orange
 
         [Header("Temperature & Cold Survival")]
         [SerializeField] private PlayerTemperature playerTemperature;
         [SerializeField] private TMP_Text temperatureText;
-        [SerializeField] private UnityEngine.UI.Slider temperatureSlider;
-        [SerializeField] private UnityEngine.UI.Image temperatureFillImage;
-        [SerializeField] private Color tempWarmColor = new Color(0.961f, 0.620f, 0.043f, 1f);     // #F59E0B Safety Amber
-        [SerializeField] private Color tempCoolColor = new Color(0.220f, 0.741f, 0.973f, 1f);     // #38BDF8 Ice Cyan
-        [SerializeField] private Color tempFreezingColor = new Color(0.937f, 0.267f, 0.267f, 1f); // #EF4444 Alert Red
-        [SerializeField] private UnityEngine.UI.Image frostVignetteImage;
+        [SerializeField] private Slider temperatureSlider;
+        [SerializeField] private Image temperatureFillImage;
+        [SerializeField] private Color tempWarmColor = new Color(0.918f, 0.702f, 0.031f, 1f);     // #EAB308 Industrial Yellow
+        [SerializeField] private Color tempCoolColor = new Color(0.024f, 0.714f, 0.831f, 1f);     // #06B6D4 Ice Cyan
+        [SerializeField] private Color tempFreezingColor = new Color(0.918f, 0.345f, 0.047f, 1f); // #EA580C Safety Orange Alert
+        [SerializeField] private Image frostVignetteImage;
         [SerializeField] private float frostStartThreshold = 35f;
         [SerializeField] private GameObject coldWarningBanner;
         [SerializeField] private TMP_Text coldWarningText;
         [SerializeField] private CanvasGroup coldWarningCanvasGroup;
         [SerializeField] private float criticalColdThreshold = 15f;
+
         [Header("Freeze Flash & Rescue Toast")]
-        [SerializeField] private UnityEngine.UI.Image freezeFlashImage;
+        [SerializeField] private Image freezeFlashImage;
         [SerializeField] private GameObject freezeToastObject;
         [SerializeField] private TMP_Text freezeToastText;
 
         [Header("Hero Total Progress Bar & Event Banner")]
-        [SerializeField] private UnityEngine.UI.Slider totalProgressSlider;
-        [SerializeField] private UnityEngine.UI.Image totalProgressFillImage;
-        [SerializeField] private Color progressNormalColor = new Color(0.220f, 0.741f, 0.973f, 1f);  // #38BDF8
-        [SerializeField] private Color progressCompleteColor = new Color(0.063f, 0.725f, 0.506f, 1f); // #10B981
+        [SerializeField] private Slider totalProgressSlider;
+        [SerializeField] private Image totalProgressFillImage;
+        [SerializeField] private Color progressNormalColor = new Color(0.024f, 0.714f, 0.831f, 1f);
+        [SerializeField] private Color progressCompleteColor = new Color(0.063f, 0.725f, 0.506f, 1f);
         [SerializeField] private GameObject eventBannerObject;
         [SerializeField] private TMP_Text eventBannerText;
 
@@ -88,18 +114,21 @@ namespace CleanSnow.UI
         [SerializeField] private TMP_Text achievementToastTitle;
         [SerializeField] private TMP_Text achievementToastDesc;
 
-        [Header("Bottom-Right Tool Hotbar")]
+        [Header("Bottom-Center Tool Hotbar (1-5)")]
         [SerializeField] private GameObject hotbarRoot;
         [SerializeField] private HotbarSlotWidgets[] hotbarSlots;
         [SerializeField] private Sprite hotbarActiveSprite;
         [SerializeField] private Sprite hotbarNormalSprite;
         [SerializeField] private Sprite hotbarLockedSprite;
+        [SerializeField] private Sprite[] vectorHotbarIcons;
 
         private SnowContainer trackedSnowContainer;
-        private string trackedContainerLabel = "Túi tuyết";
+        private string trackedContainerLabel = "Khoang tuyết";
         private float targetBagRatio;
+        private float smoothedBagRatio;
         private float targetProgressRatio;
         private float targetTemperatureRatio = 1f;
+        private float smoothedTempRatio = 1f;
         private float latestTemperature = 100f;
         private bool latestIsWarm = true;
         private double lastMoney = -1.0;
@@ -109,9 +138,12 @@ namespace CleanSnow.UI
         private float toastHideTimer;
         private float eventBannerTimer;
         private Coroutine freezeFlashCoroutine;
+        private Camera cachedMainCam;
+        private RectTransform canvasRect;
 
         private void Awake()
         {
+            canvasRect = transform as RectTransform;
             if (openUpgradeButton != null)
                 openUpgradeButton.onClick.AddListener(() => GameManager.Instance?.OpenUpgradePanel());
         }
@@ -162,6 +194,13 @@ namespace CleanSnow.UI
 
         private void Start()
         {
+            if (waypointTarget == null)
+            {
+                FabricatorTerminal term = FindFirstObjectByType<FabricatorTerminal>();
+                if (term != null)
+                    waypointTarget = term.transform;
+            }
+
             if (SnowGridManager.Instance != null)
             {
                 SnowGridManager.Instance.OnSnowProgressChanged -= UpdateSnowProgress;
@@ -169,10 +208,6 @@ namespace CleanSnow.UI
                 SnowGridManager.Instance.OnMapCleared100Percent -= HandleMapCleared100Percent;
                 SnowGridManager.Instance.OnMapCleared100Percent += HandleMapCleared100Percent;
                 UpdateSnowProgress(SnowGridManager.Instance.ClearedPercent);
-                if (totalProgressSlider != null)
-                    totalProgressSlider.value = targetProgressRatio;
-                if (totalProgressFillImage != null)
-                    totalProgressFillImage.fillAmount = targetProgressRatio;
             }
 
             if (UpgradeManager.Instance != null)
@@ -203,10 +238,6 @@ namespace CleanSnow.UI
                 trackedSnowContainer.OnSnowChanged -= UpdateBag;
                 trackedSnowContainer.OnSnowChanged += UpdateBag;
                 UpdateBag(trackedSnowContainer.CurrentSnow, trackedSnowContainer.MaxCapacity);
-                if (bagSlider != null)
-                    bagSlider.value = targetBagRatio;
-                if (bagFillImage != null)
-                    bagFillImage.fillAmount = targetBagRatio;
             }
 
             if (GameManager.Instance != null)
@@ -226,10 +257,6 @@ namespace CleanSnow.UI
                 playerTemperature.OnPlayerFrozen -= HandlePlayerFrozen;
                 playerTemperature.OnPlayerFrozen += HandlePlayerFrozen;
                 UpdateTemperature(playerTemperature.CurrentTemperature, playerTemperature.MaxTemperature, playerTemperature.IsInWarmZone);
-                if (temperatureSlider != null)
-                    temperatureSlider.value = targetTemperatureRatio;
-                if (temperatureFillImage != null)
-                    temperatureFillImage.fillAmount = targetTemperatureRatio;
             }
         }
 
@@ -238,11 +265,7 @@ namespace CleanSnow.UI
             yield return null;
             UpdateToolDisplay();
             if (playerTemperature != null)
-            {
                 UpdateTemperature(playerTemperature.CurrentTemperature, playerTemperature.MaxTemperature, playerTemperature.IsInWarmZone);
-                if (temperatureSlider != null) temperatureSlider.value = targetTemperatureRatio;
-                if (temperatureFillImage != null) temperatureFillImage.fillAmount = targetTemperatureRatio;
-            }
         }
 
         private void OnDisable()
@@ -281,6 +304,13 @@ namespace CleanSnow.UI
         public void SetShopOpenMode(bool shopOpen)
         {
             Transform rootT = transform;
+            if (visorFrameOverlay != null)
+                visorFrameOverlay.SetActive(!shopOpen);
+
+            Transform topCompass = rootT.Find("VisorCompassCluster");
+            if (topCompass != null)
+                topCompass.gameObject.SetActive(!shopOpen);
+
             Transform totalProgress = rootT.Find("TotalProgressPanel");
             if (totalProgress != null)
                 totalProgress.gameObject.SetActive(!shopOpen);
@@ -289,14 +319,22 @@ namespace CleanSnow.UI
             if (controlsHint != null)
                 controlsHint.gameObject.SetActive(!shopOpen);
 
+            Transform bottomLeftGauge = rootT.Find("VisorBottomLeftGauge");
+            if (bottomLeftGauge != null)
+                bottomLeftGauge.gameObject.SetActive(!shopOpen);
+
+            Transform currencyBadge = rootT.Find("CurrencyPanel");
+            if (currencyBadge != null)
+                currencyBadge.gameObject.SetActive(!shopOpen);
+
             if (openUpgradeButton != null)
                 openUpgradeButton.gameObject.SetActive(!shopOpen);
 
             if (hotbarRoot != null)
                 hotbarRoot.SetActive(!shopOpen);
 
-            if (missionText != null && missionText.transform.parent != null && missionText.transform.parent != rootT)
-                missionText.transform.parent.gameObject.SetActive(!shopOpen);
+            if (waypointMarkerRoot != null && shopOpen)
+                waypointMarkerRoot.gameObject.SetActive(false);
         }
 
         public void SetInteractPrompt(bool visible, string text)
@@ -314,71 +352,57 @@ namespace CleanSnow.UI
                 trackedSnowContainer.OnSnowChanged -= UpdateBag;
 
             trackedSnowContainer = container != null ? container : playerSnowContainer;
-            trackedContainerLabel = string.IsNullOrEmpty(labelPrefix) ? "Túi tuyết" : labelPrefix;
+            trackedContainerLabel = string.IsNullOrEmpty(labelPrefix) ? "Khoang tuyết" : labelPrefix;
 
             if (trackedSnowContainer != null)
             {
                 trackedSnowContainer.OnSnowChanged += UpdateBag;
                 UpdateBag(trackedSnowContainer.CurrentSnow, trackedSnowContainer.MaxCapacity);
-                if (bagSlider != null)
-                    bagSlider.value = targetBagRatio;
             }
         }
 
         private void Update()
         {
-            if (bagSlider != null)
-            {
-                if (Mathf.Abs(bagSlider.value - targetBagRatio) > 0.001f)
-                    bagSlider.value = Mathf.Lerp(bagSlider.value, targetBagRatio, Time.deltaTime * 14f);
-                if (bagFillImage != null)
-                    bagFillImage.fillAmount = bagSlider.value;
-            }
-            else if (bagFillImage != null)
-            {
-                bagFillImage.fillAmount = Mathf.Lerp(bagFillImage.fillAmount, targetBagRatio, Time.deltaTime * 14f);
-            }
+            if (cachedMainCam == null)
+                cachedMainCam = Camera.main;
 
-            if (temperatureSlider != null)
-            {
-                if (Mathf.Abs(temperatureSlider.value - targetTemperatureRatio) > 0.001f)
-                    temperatureSlider.value = Mathf.Lerp(temperatureSlider.value, targetTemperatureRatio, Time.deltaTime * 12f);
-                if (temperatureFillImage != null)
-                    temperatureFillImage.fillAmount = temperatureSlider.value;
-            }
-            else if (temperatureFillImage != null)
-            {
-                temperatureFillImage.fillAmount = Mathf.Lerp(temperatureFillImage.fillAmount, targetTemperatureRatio, Time.deltaTime * 12f);
-            }
+            float dt = Time.deltaTime;
+            smoothedBagRatio = Mathf.Lerp(smoothedBagRatio, targetBagRatio, dt * 14f);
+            smoothedTempRatio = Mathf.Lerp(smoothedTempRatio, targetTemperatureRatio, dt * 12f);
 
-            if (temperatureFillImage != null && latestTemperature < 25f)
+            if (bagArcFillImage != null)
+                bagArcFillImage.fillAmount = Mathf.Clamp01(smoothedBagRatio) * gaugeArcMaxFill;
+
+            if (tempArcFillImage != null)
+                tempArcFillImage.fillAmount = Mathf.Clamp01(smoothedTempRatio) * gaugeArcMaxFill;
+
+            if (bagSlider != null) bagSlider.value = smoothedBagRatio;
+            if (bagFillImage != null) bagFillImage.fillAmount = smoothedBagRatio;
+            if (temperatureSlider != null) temperatureSlider.value = smoothedTempRatio;
+            if (temperatureFillImage != null) temperatureFillImage.fillAmount = smoothedTempRatio;
+
+            if (latestTemperature < 25f)
             {
                 float pulse = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 6.5f));
-                temperatureFillImage.color = Color.Lerp(tempFreezingColor * 0.65f, tempFreezingColor, pulse);
+                Color freezingCol = Color.Lerp(tempFreezingColor * 0.65f, tempFreezingColor, pulse);
+                if (tempArcFillImage != null) tempArcFillImage.color = freezingCol;
+                if (temperatureFillImage != null) temperatureFillImage.color = freezingCol;
             }
 
             if (totalProgressSlider != null)
-            {
-                if (Mathf.Abs(totalProgressSlider.value - targetProgressRatio) > 0.001f)
-                    totalProgressSlider.value = Mathf.Lerp(totalProgressSlider.value, targetProgressRatio, Time.deltaTime * 10f);
-                if (totalProgressFillImage != null)
-                    totalProgressFillImage.fillAmount = totalProgressSlider.value;
-            }
-            else if (totalProgressFillImage != null)
-            {
-                totalProgressFillImage.fillAmount = Mathf.Lerp(totalProgressFillImage.fillAmount, targetProgressRatio, Time.deltaTime * 10f);
-            }
+                totalProgressSlider.value = Mathf.Lerp(totalProgressSlider.value, targetProgressRatio, dt * 10f);
+            if (totalProgressFillImage != null)
+                totalProgressFillImage.fillAmount = Mathf.Lerp(totalProgressFillImage.fillAmount, targetProgressRatio, dt * 10f);
 
             if (lastMoney >= 0.0 && System.Math.Abs(displayedMoney - lastMoney) > 0.02 && coinsText != null)
             {
                 double diff = System.Math.Abs(lastMoney - displayedMoney);
                 double step = System.Math.Max(1.0, diff * 10.0) * Time.unscaledDeltaTime;
-                if (displayedMoney < lastMoney)
-                    displayedMoney = System.Math.Min(lastMoney, displayedMoney + step);
-                else
-                    displayedMoney = System.Math.Max(lastMoney, displayedMoney - step);
+                displayedMoney = displayedMoney < lastMoney
+                    ? System.Math.Min(lastMoney, displayedMoney + step)
+                    : System.Math.Max(lastMoney, displayedMoney - step);
 
-                string fmt = UpgradeManager.FormatMoney(displayedMoney);
+                string fmt = FormatVisorCurrency(displayedMoney);
                 if (fmt != lastFormattedMoney)
                 {
                     lastFormattedMoney = fmt;
@@ -393,8 +417,71 @@ namespace CleanSnow.UI
                     achievementToastRoot.SetActive(false);
             }
 
+            UpdateCompassAndWaypoint();
             UpdateFrostAndColdFeedback();
+            UpdateCrosshair();
+        }
 
+        private void UpdateCompassAndWaypoint()
+        {
+            bool inputLocked = GameManager.Instance != null && GameManager.Instance.IsGameplayInputLocked;
+            if (cachedMainCam == null)
+                return;
+
+            float camYaw = cachedMainCam.transform.eulerAngles.y;
+            if (compassTape != null)
+            {
+                // Compass tape spans 1080px for 540deg (2px/deg), repeating 0..360 so 0deg sits centered
+                float wrapped = Mathf.Repeat(camYaw, 360f);
+                compassTape.anchoredPosition = new Vector2(-wrapped * 2f, compassTape.anchoredPosition.y);
+            }
+
+            if (waypointTarget == null)
+                return;
+
+            Vector3 camPos = cachedMainCam.transform.position;
+            Vector3 toTarget = (waypointTarget.position + Vector3.up * 1.4f) - camPos;
+            float dist = toTarget.magnitude;
+
+            if (compassWaypointMarker != null)
+            {
+                float targetYaw = Mathf.Atan2(toTarget.x, toTarget.z) * Mathf.Rad2Deg;
+                float relYaw = Mathf.DeltaAngle(camYaw, targetYaw);
+                compassWaypointMarker.anchoredPosition = new Vector2(Mathf.Clamp(relYaw * 2.1f, -165f, 165f), compassWaypointMarker.anchoredPosition.y);
+                if (compassWaypointDistText != null)
+                    compassWaypointDistText.text = $"{Mathf.RoundToInt(dist)}m";
+            }
+
+            if (waypointMarkerRoot != null)
+            {
+                bool showWaypoint = !inputLocked && dist > waypointHideDistance;
+                if (waypointMarkerRoot.gameObject.activeSelf != showWaypoint)
+                    waypointMarkerRoot.gameObject.SetActive(showWaypoint);
+
+                if (showWaypoint && canvasRect != null)
+                {
+                    Vector3 vp = cachedMainCam.WorldToViewportPoint(waypointTarget.position + Vector3.up * 1.6f);
+                    if (vp.z < 0f)
+                    {
+                        vp.x = 1f - vp.x;
+                        vp.y = 0.08f;
+                    }
+                    vp.x = Mathf.Clamp(vp.x, 0.06f, 0.94f);
+                    vp.y = Mathf.Clamp(vp.y, 0.14f, 0.84f);
+
+                    Vector2 canvasSize = canvasRect.rect.size;
+                    waypointMarkerRoot.anchoredPosition = new Vector2(
+                        (vp.x - 0.5f) * canvasSize.x,
+                        (vp.y - 0.5f) * canvasSize.y);
+
+                    if (waypointDistanceText != null)
+                        waypointDistanceText.text = $"Trạm In 3D • {Mathf.RoundToInt(dist)}m";
+                }
+            }
+        }
+
+        private void UpdateCrosshair()
+        {
             bool showCrosshair = GameManager.Instance == null || !GameManager.Instance.IsGameplayInputLocked;
             if (crosshairRoot != null && crosshairRoot.activeSelf != showCrosshair)
                 crosshairRoot.SetActive(showCrosshair);
@@ -435,14 +522,27 @@ namespace CleanSnow.UI
             float clamped = Mathf.Clamp(percent, 0f, 100f);
             targetProgressRatio = clamped / 100f;
 
+            string pctStr = clamped.ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
             if (snowPercentText != null)
-                snowPercentText.text = "TIẾN ĐỘ DỌN TUYẾT — " + clamped.ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + "%";
+                snowPercentText.text = $"DỌN TUYẾT • {pctStr}%";
+            if (objectivePillText != null)
+                objectivePillText.text = $"DỌN TUYẾT HÀNH TINH BĂNG • {pctStr}%";
+
+            if (progressDots != null && progressDots.Length > 0)
+            {
+                int litCount = Mathf.RoundToInt((clamped / 100f) * progressDots.Length);
+                if (clamped > 0.1f && litCount == 0) litCount = 1;
+                for (int i = 0; i < progressDots.Length; i++)
+                {
+                    if (progressDots[i] == null) continue;
+                    progressDots[i].color = i < litCount
+                        ? new Color(0.918f, 0.345f, 0.047f, 1f) // #EA580C active orange dot
+                        : new Color(0.961f, 0.941f, 0.882f, 0.35f);
+                }
+            }
 
             if (totalProgressFillImage != null)
-            {
                 totalProgressFillImage.color = clamped >= 99.95f ? progressCompleteColor : progressNormalColor;
-                totalProgressFillImage.fillAmount = targetProgressRatio;
-            }
         }
 
         private void UpdateMoney(double money)
@@ -452,7 +552,7 @@ namespace CleanSnow.UI
                 if (lastMoney < 0.0)
                 {
                     displayedMoney = money;
-                    lastFormattedMoney = UpgradeManager.FormatMoney(money);
+                    lastFormattedMoney = FormatVisorCurrency(money);
                     coinsText.text = lastFormattedMoney;
                 }
                 else if (money > lastMoney + 0.001)
@@ -462,12 +562,17 @@ namespace CleanSnow.UI
                 else if (money < lastMoney - 0.001)
                 {
                     displayedMoney = money;
-                    lastFormattedMoney = UpgradeManager.FormatMoney(money);
+                    lastFormattedMoney = FormatVisorCurrency(money);
                     coinsText.text = lastFormattedMoney;
                 }
             }
 
             lastMoney = money;
+        }
+
+        private static string FormatVisorCurrency(double money)
+        {
+            return $"{UpgradeManager.FormatMoney(money).Replace("$", string.Empty)} cr";
         }
 
         private void UpdateAchievementTracker(long totalSnowballs)
@@ -476,13 +581,9 @@ namespace CleanSnow.UI
                 return;
 
             if (AchievementManager.Instance.TryGetNextMilestone(out AchievementManager.MilestoneSpec next))
-            {
-                achievementTrackerText.text = $"Mốc tuyết: {AchievementManager.FormatCount(totalSnowballs)} / {AchievementManager.FormatCount(next.targetSnowballs)}";
-            }
+                achievementTrackerText.text = $"Mốc: {AchievementManager.FormatCount(totalSnowballs)} / {AchievementManager.FormatCount(next.targetSnowballs)}";
             else
-            {
-                achievementTrackerText.text = $"Huyền thoại: {AchievementManager.FormatCount(totalSnowballs)} / 6M cục!";
-            }
+                achievementTrackerText.text = $"Huyền thoại: {AchievementManager.FormatCount(totalSnowballs)} / 6M";
         }
 
         private void HandleAchievementUnlocked(AchievementManager.MilestoneSpec milestone)
@@ -506,16 +607,24 @@ namespace CleanSnow.UI
             int curInt = Mathf.FloorToInt(current + 0.001f);
             int maxInt = Mathf.RoundToInt(max);
             bool isFull = max > 0f && curInt >= maxInt;
+            targetBagRatio = max > 0f ? Mathf.Clamp01(current / max) : 0f;
+
+            if (bagBigCountText != null)
+            {
+                bagBigCountText.text = curInt.ToString("N0");
+                bagBigCountText.color = isFull ? bagFullColor : Color.white;
+            }
+            if (bagMaxCountText != null)
+                bagMaxCountText.text = isFull ? $"/ {maxInt:N0} ĐẦY" : $"/ {maxInt:N0} cục";
 
             if (bagText != null)
                 bagText.text = isFull
-                    ? $"{trackedContainerLabel}: {curInt} / {maxInt} <color=#F59E0B>(ĐẦY)</color>"
+                    ? $"{trackedContainerLabel}: {curInt} / {maxInt} <color=#EA580C>(ĐẦY)</color>"
                     : $"{trackedContainerLabel}: {curInt} / {maxInt}";
 
-            targetBagRatio = max > 0f ? Mathf.Clamp01(current / max) : 0f;
-
-            if (bagFillImage != null)
-                bagFillImage.color = isFull ? bagFullColor : bagNormalColor;
+            Color targetBarCol = isFull ? bagFullColor : bagNormalColor;
+            if (bagArcFillImage != null) bagArcFillImage.color = targetBarCol;
+            if (bagFillImage != null) bagFillImage.color = targetBarCol;
 
             if (bagFullHintObject != null)
                 bagFullHintObject.SetActive(false);
@@ -526,23 +635,23 @@ namespace CleanSnow.UI
             if (UpgradeManager.Instance == null)
                 return;
 
-            if (toolNameText != null)
-            {
-                string toolName = UpgradeManager.Instance.CurrentTool != null
-                    ? UpgradeManager.Instance.CurrentTool.displayNameVi
-                    : "Tay không";
-                toolNameText.text = $"Công cụ: {toolName}";
-            }
+            string toolName = UpgradeManager.Instance.CurrentTool != null
+                ? UpgradeManager.Instance.CurrentTool.displayNameVi
+                : "Tay không";
 
+            int avail = UpgradeManager.Instance.HeatBeaconsAvailable;
+            int purchased = UpgradeManager.Instance.HeatBeaconsPurchased;
+            int maxCount = UpgradeManager.Instance.MaxHeatBeacons;
+            string beaconLabel = purchased > 0
+                ? $"Cột sưởi [F]: {avail}/{purchased}"
+                : $"Cột sưởi [F]: 0/{maxCount}";
+
+            if (activeToolSubText != null)
+                activeToolSubText.text = $"{toolName} • {beaconLabel}";
+            if (toolNameText != null)
+                toolNameText.text = toolName;
             if (heatBeaconCountText != null)
-            {
-                int avail = UpgradeManager.Instance.HeatBeaconsAvailable;
-                int purchased = UpgradeManager.Instance.HeatBeaconsPurchased;
-                int maxCount = UpgradeManager.Instance.MaxHeatBeacons;
-                heatBeaconCountText.text = purchased > 0
-                    ? $"Cột sưởi [F]: {avail}/{purchased}"
-                    : $"Cột sưởi [F]: 0/{maxCount}";
-            }
+                heatBeaconCountText.text = beaconLabel;
 
             if (hotbarSlots != null)
             {
@@ -561,16 +670,19 @@ namespace CleanSnow.UI
                         slot.background.color = Color.white;
 
                         Vector2 bgPos = slot.background.rectTransform.anchoredPosition;
-                        slot.background.rectTransform.anchoredPosition = new Vector2(bgPos.x, equipped ? 4f : 0f);
+                        slot.background.rectTransform.anchoredPosition = new Vector2(bgPos.x, equipped ? 5f : 0f);
                     }
 
                     if (slot.icon != null)
                     {
-                        if (tool != null && tool.icon != null)
-                            slot.icon.sprite = tool.icon;
+                        Sprite chosen = (vectorHotbarIcons != null && i < vectorHotbarIcons.Length && vectorHotbarIcons[i] != null)
+                            ? vectorHotbarIcons[i]
+                            : (tool != null ? tool.icon : null);
+                        if (chosen != null)
+                            slot.icon.sprite = chosen;
                         slot.icon.preserveAspect = true;
                         slot.icon.enabled = slot.icon.sprite != null;
-                        slot.icon.color = unlocked ? Color.white : new Color(1f, 1f, 1f, 0.35f);
+                        slot.icon.color = unlocked ? Color.white : new Color(0.25f, 0.28f, 0.35f, 0.42f);
                     }
 
                     if (slot.lockIcon != null)
@@ -580,8 +692,8 @@ namespace CleanSnow.UI
                     {
                         slot.keyLabel.text = $"{i + 1}";
                         slot.keyLabel.color = equipped
-                            ? new Color(0.961f, 0.620f, 0.043f, 1f)
-                            : new Color(0.580f, 0.639f, 0.722f, 1f);
+                            ? new Color(0.118f, 0.161f, 0.231f, 1f)
+                            : new Color(0.392f, 0.455f, 0.545f, 1f);
                     }
                 }
             }
@@ -595,15 +707,15 @@ namespace CleanSnow.UI
             switch (mission)
             {
                 case GameManager.MissionState.FindCarKey:
-                    missionText.text = "Mục tiêu: Dọn Hành Tinh Băng & chạm mốc 6,000,000 cục tuyết!";
+                    missionText.text = "DỌN TUYẾT HÀNH TINH BĂNG • 0%";
                     break;
                 case GameManager.MissionState.KeySpawned:
                 case GameManager.MissionState.ReturnToCar:
-                    missionText.text = "TUYỆT ĐỈNH! Đã chinh phục Hành Tinh Băng!";
+                    missionText.text = "ĐÃ CHINH PHỤC HÀNH TINH BĂNG!";
                     FeedbackManager.Instance?.PunchScale(missionText.transform, 1.18f, 0.24f);
                     break;
                 case GameManager.MissionState.Completed:
-                    missionText.text = "HOÀN THÀNH! Huyền Thoại 6 Triệu Cục Tuyết!";
+                    missionText.text = "HOÀN THÀNH • 6 TRIỆU CỤC TUYẾT!";
                     break;
             }
         }
@@ -622,8 +734,6 @@ namespace CleanSnow.UI
         private void HandleMapCleared100Percent()
         {
             UpdateSnowProgress(100f);
-            if (totalProgressSlider != null)
-                totalProgressSlider.value = 1f;
             ShowEventBanner("CHÚC MỪNG! ĐÃ DỌN SẠCH 100% HÀNH TINH BĂNG!", 8.0f);
         }
 
@@ -636,24 +746,15 @@ namespace CleanSnow.UI
             if (temperatureText != null)
             {
                 int pct = Mathf.Clamp(Mathf.RoundToInt(current), 0, 100);
-                temperatureText.text = isWarm ? $"Thân nhiệt: {pct}% (Ấm áp)" : $"Thân nhiệt: {pct}%";
+                temperatureText.text = isWarm ? $"Thân nhiệt: {pct}% (Ấm)" : $"Thân nhiệt: {pct}%";
             }
 
-            if (temperatureFillImage != null)
-            {
-                if (current >= 50f)
-                {
-                    temperatureFillImage.color = Color.Lerp(tempCoolColor, tempWarmColor, Mathf.InverseLerp(50f, 100f, current));
-                }
-                else if (current >= 25f)
-                {
-                    temperatureFillImage.color = tempCoolColor;
-                }
-                else
-                {
-                    temperatureFillImage.color = tempFreezingColor;
-                }
-            }
+            Color col = current >= 50f
+                ? Color.Lerp(tempCoolColor, tempWarmColor, Mathf.InverseLerp(50f, 100f, current))
+                : (current >= 25f ? tempCoolColor : tempFreezingColor);
+
+            if (tempArcFillImage != null) tempArcFillImage.color = col;
+            if (temperatureFillImage != null) temperatureFillImage.color = col;
         }
 
         private void UpdateFrostAndColdFeedback()
@@ -680,7 +781,7 @@ namespace CleanSnow.UI
             if (showCriticalWarning)
             {
                 if (coldWarningText != null)
-                    coldWarningText.text = "Quá lạnh! Mau quay về nhà kho!";
+                    coldWarningText.text = "Quá lạnh! Mau quay về Trạm!";
 
                 if (coldWarningCanvasGroup != null)
                     coldWarningCanvasGroup.alpha = 0.45f + 0.55f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 5.2f));
@@ -709,7 +810,7 @@ namespace CleanSnow.UI
             if (freezeToastText != null)
             {
                 freezeToastText.text = snowLost > 0.05f
-                    ? $"{message}\n(Rơi mất {Mathf.RoundToInt(snowLost)} tuyết trong túi)"
+                    ? $"{message}\n(Rơi mất {Mathf.RoundToInt(snowLost)} tuyết trong khoang)"
                     : message;
             }
 
